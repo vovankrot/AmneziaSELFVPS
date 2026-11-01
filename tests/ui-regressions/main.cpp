@@ -30,6 +30,7 @@ int main(int argc, char **argv)
     qmlRegisterModule("ContainerProps", 1, 0);
     qmlRegisterModule("ContainerEnum", 1, 0);
     qmlRegisterModule("ProtocolEnum", 1, 0);
+    qmlRegisterModule("ProtocolProps", 1, 0);
     qmlRegisterSingletonType(QUrl::fromLocalFile(QStringLiteral(SOURCE_ROOT "/Filters/ContainersModelFilters.qml")),
                             "ContainersModelFilters", 1, 0, "ContainersModelFilters");
     QQmlEngine engine;
@@ -42,6 +43,9 @@ int main(int argc, char **argv)
         }
     });
     engine.addImportPath(QStringLiteral(SOURCE_ROOT "/Modules"));
+    auto *pageEnums = new QQmlPropertyMap(&engine);
+    pageEnums->insert("PageSetupWizardInstalling", 0);
+    engine.rootContext()->setContextProperty("PageEnum", pageEnums);
     auto mock = [&](const char *name, const QByteArray &body) {
         QQmlComponent c(&engine);
         c.setData("import QtQuick\nQtObject { " + body + " }", QUrl());
@@ -84,7 +88,7 @@ int main(int argc, char **argv)
     mock("NewsModel", "property bool hasUnread: false;");
     mock("ApiNewsController", "signal fetchNewsFinished(); signal errorOccurred(int errorCode, bool showError);");
     mock("FocusController", "function resetRootObject() {} function setFocusOnDefaultItem() {} function pushRootObject(o) {} function dropRootObject(o) {}");
-    mock("PageController", "signal closeTopDrawer(); signal restorePageHomeState(); property int depth: 0; function getDrawerDepth() { return depth } function incrementDrawerDepth() { return ++depth } function decrementDrawerDepth() { --depth } function getInitialPageNavigationBarColor() { return 0xFF1C1D21 } function updateNavigationBarColor(c) {} function showNotificationMessage(message) {} function showBusyIndicator(b) {}");
+    mock("PageController", "signal closeTopDrawer(); signal restorePageHomeState(); property int depth: 0; function getDrawerDepth() { return depth } function incrementDrawerDepth() { return ++depth } function decrementDrawerDepth() { --depth } function getInitialPageNavigationBarColor() { return 0xFF1C1D21 } function updateNavigationBarColor(c) {} function showNotificationMessage(message) {} function showBusyIndicator(b) {} function goToPage(p) {}");
     QQuickWindow window;
     window.resize(750, 680);
     window.setColor(QColor("#071019"));
@@ -255,11 +259,15 @@ int main(int argc, char **argv)
     for (const auto *name : {"ContainerEnum", "ProtocolEnum"}) {
         auto *values = new QQmlPropertyMap(&engine);
         int n = 0;
-        for (const auto *key : {"Xray", "AnyTls", "Hysteria2", "Vpn", "Other"}) values->insert(key, n++);
+        for (const auto *key : {"Xray", "AnyTls", "Hysteria2", "Vpn", "Other", "NaiveProxy", "Mieru"}) values->insert(key, n++);
         engine.rootContext()->setContextProperty(name, values);
     }
-    mock("ContainerProps", "function defaultProtocol(c) { return 0 } function supportsSiteSplitTunneling(c) { return true } function containerFromString(s) { return 0 }"
+    mock("ContainerProps", "function defaultProtocol(c) { return c } function supportsSiteSplitTunneling(c) { return true } function containerFromString(s) { return 0 }"
+         "function containerTypeToString(c) { return c === 5 ? 'naiveproxy' : 'xray' }"
          "function isSupportedConfigSharing(c) { return true } function supportsUserManagement(c) { return true }");
+    mock("ProtocolProps", "function defaultPort(c) { return 8443 } function getPortForInstall(c) { return 8443 }"
+         "function defaultTransportProto(c) { return 0 } function defaultPortChangeable(c) { return true }"
+         "function defaultTransportProtoChangeable(c) { return c === 6 }");
     QObject *installController = mock("InstallController",
          "signal scanServerFinished(bool found); signal rebootProcessedServerFinished(string message);"
          "signal removeAllContainersFinished(string message); signal cleanupServerFinished(string message);"
@@ -267,6 +275,8 @@ int main(int argc, char **argv)
          "property bool shouldUseAnyTlsVariant: false; property bool hysteria2Updating: false;"
          "property bool hysteria2VersionChecking: false; property bool hysteria2UpdateAvailable: true;"
          "property string hysteria2InstalledVersion: 'v2.11.0'; property int hysteria2UpdateCalls: 0;"
+         "property int naiveInstallCalls: 0; property string naiveInstallDomain: ''; property int lastInstallTransport: -1;"
+         "function install(c,p,t,a,d) { naiveInstallCalls++; naiveInstallDomain=d; lastInstallTransport=t }"
          "function checkServerConfigUpdate(i) {} function checkHysteria2Version() {}"
          "function updateHysteria2() { hysteria2UpdateCalls++ }"
          "signal installLogMessage(string line); signal hotReconfigureFinished(string message, bool success);"
@@ -306,9 +316,103 @@ int main(int argc, char **argv)
     model("ContainersModel", containers);
     model("DefaultServerContainersModel", containers);
     model("Hysteria2ConfigModel", "ListElement { site: 'example.com'; port: '45474' }");
+    model("NaiveProxyConfigModel", "ListElement { site: 'vpn.example.com'; port: '8443' }");
+    model("MieruConfigModel", "function selectedTransport() { return get(0).transportProto } ListElement { port: '43881'; transportProto: 'tcp' }");
     model("ClientManagementModel", "ListElement { clientName: 'Laptop'; isOnline: true; latestClientIp: '192.0.2.5'; clientId: 'demo-client'; latestDestination: 'example.com'; searchText: 'Laptop'; latestActivity: ''; creationDate: ''; latestHandshake: ''; dataReceived: ''; dataSent: ''; allowedIps: ''; visitHistory: '' }");
 
     connection->setProperty("isConnected", false);
+    auto *mieruSettings = create("Pages2/PageProtocolMieruSettings.qml");
+    mieruSettings->setSize(QSizeF(750,680)); QTest::qWait(100);
+    auto *mieruPort = findVisualItem(mieruSettings,"mieruPortEdit");
+    auto *mieruSave = findVisualItem(mieruSettings,"mieruSaveButton");
+    auto *mieruTransport = findVisualItem(mieruSettings,"mieruTransportSelector");
+    if (!mieruPort || !mieruSave || !mieruTransport || mieruTransport->property("currentIndex").toInt()!=1)
+        qFatal("Mieru settings/transport default missing");
+    // Click the actual UDP half of the shared transport control.
+    auto mieruPoint = mieruTransport->mapToScene(QPointF(mieruTransport->width()/4,mieruTransport->height()/2)).toPoint();
+    QTest::mouseClick(&window,Qt::LeftButton,Qt::NoModifier,mieruPoint); QTest::qWait(30);
+    QVariant selectedTransport;
+    auto *mieruModel = engine.rootContext()->contextProperty("MieruConfigModel").value<QObject *>();
+    QMetaObject::invokeMethod(mieruModel,"selectedTransport",Q_RETURN_ARG(QVariant,selectedTransport));
+    if (selectedTransport.toString()!="udp") qFatal("Mieru UDP click did not persist in model");
+    auto *combinedTransport = findVisualItem(mieruSettings,"combinedTransportButton");
+    if (!combinedTransport || !combinedTransport->isVisible()) qFatal("Mieru combined transport missing");
+    mieruPoint=combinedTransport->mapToScene(QPointF(combinedTransport->width()/2,combinedTransport->height()/2)).toPoint();
+    QTest::mouseClick(&window,Qt::LeftButton,Qt::NoModifier,mieruPoint); QTest::qWait(30);
+    QMetaObject::invokeMethod(mieruModel,"selectedTransport",Q_RETURN_ARG(QVariant,selectedTransport));
+    if (selectedTransport.toString()!="tcpandudp") qFatal("Combined transport click did not persist in model");
+    // Reopening the settings page must restore the persisted selection.
+    delete mieruSettings;
+    mieruSettings=create("Pages2/PageProtocolMieruSettings.qml");
+    mieruSettings->setSize(QSizeF(750,680)); QTest::qWait(100);
+    mieruPort=findVisualItem(mieruSettings,"mieruPortEdit");
+    mieruSave=findVisualItem(mieruSettings,"mieruSaveButton");
+    mieruTransport=findVisualItem(mieruSettings,"mieruTransportSelector");
+    if (!mieruPort || !mieruSave || !mieruTransport) qFatal("Mieru settings reload missing");
+    if (mieruTransport->property("currentIndex").toInt()!=2) qFatal("Combined transport not restored from model");
+    mieruPort->setProperty("text","1024"); QMetaObject::invokeMethod(mieruPort,"editingFinished"); QTest::qWait(20);
+    if (mieruSave->isEnabled()) qFatal("Mieru accepted invalid port");
+    mieruPort->setProperty("text","50001"); QMetaObject::invokeMethod(mieruPort,"editingFinished"); QTest::qWait(20);
+    if (!mieruSave->isEnabled()) qFatal("Mieru valid port remained blocked");
+    delete mieruSettings;
+    qInfo("PASS: Mieru UDP and combined transport clicks, model reload and invalid/valid port gate");
+    auto *naiveSettings = create("Pages2/PageProtocolNaiveProxySettings.qml");
+    naiveSettings->setSize(QSizeF(750, 680));
+    QTest::qWait(150);
+    auto *naiveDomain = findVisualItem(naiveSettings, "naiveDomainEdit");
+    auto *naivePort = findVisualItem(naiveSettings, "naivePortEdit");
+    auto *naiveSave = findVisualItem(naiveSettings, "naiveSaveButton");
+    if (!naiveDomain || !naivePort || !naiveSave || naivePort->property("readOnly").toBool()
+        || naivePort->property("text").toString() != "8443") qFatal("Naive settings/coexistence port missing");
+    naiveDomain->setProperty("text", "bad;domain");
+    QMetaObject::invokeMethod(naiveDomain, "editingFinished");
+    QTest::qWait(30);
+    if (naiveSave->isEnabled()) qFatal("Invalid Naive domain left Save enabled");
+    naiveDomain->setProperty("text", "valid.example.com");
+    QMetaObject::invokeMethod(naiveDomain, "editingFinished");
+    QTest::qWait(30);
+    if (!naiveSave->isEnabled()) qFatal("Valid Naive domain did not enable Save");
+    delete naiveSettings;
+    qInfo("PASS: Naive settings validate identity and expose separate TCP port");
+    model("ContainersModel", "ListElement { name: 'NaiveProxy'; description: 'TCP only'; detailedDescription: 'TCP and DNS over TCP'; dockerContainer: 5; isCurrentlyProcessed: true }");
+    auto *naiveWizard = create("Pages2/PageSetupWizardProtocolSettings.qml");
+    naiveWizard->setSize(QSizeF(750, 680)); QTest::qWait(100);
+    auto *wizardDomain = findVisualItem(naiveWizard, "naiveWizardDomainEdit");
+    auto *wizardList = findVisualItem(naiveWizard, "protocolInstallList");
+    auto *wizardInstall = findVisualItem(naiveWizard, "protocolWizardInstallButton");
+    if (!wizardDomain || !wizardDomain->isVisible() || !wizardList || !wizardInstall) qFatal("Naive wizard missing");
+    QMetaObject::invokeMethod(wizardList, "positionViewAtEnd"); QTest::qWait(100);
+    wizardDomain->setProperty("text", "bad;domain");
+    auto wizardClick = [&] {
+        auto point = wizardInstall->mapToScene(QPointF(wizardInstall->width()/2, wizardInstall->height()/2)).toPoint();
+        QTest::mouseClick(&window, Qt::LeftButton, Qt::NoModifier, point); QTest::qWait(50);
+    };
+    wizardClick();
+    if (installController->property("naiveInstallCalls").toInt() != 0) qFatal("Wizard dispatched invalid domain");
+    wizardDomain->setProperty("text", "vpn.example.com"); wizardClick();
+    if (installController->property("naiveInstallCalls").toInt() != 1
+        || installController->property("naiveInstallDomain").toString() != "vpn.example.com") qFatal("Wizard did not dispatch domain to install");
+    wizardDomain->setProperty("text", ""); wizardClick();
+    if (installController->property("naiveInstallCalls").toInt() != 2
+        || !installController->property("naiveInstallDomain").toString().isEmpty()) qFatal("Wizard refused automatic IP certificate");
+    delete naiveWizard;
+    model("ContainersModel", "ListElement { name: 'Mieru'; description: 'Mieru'; detailedDescription: 'TCP and UDP'; dockerContainer: 6; isCurrentlyProcessed: true }");
+    auto *mieruWizard = create("Pages2/PageSetupWizardProtocolSettings.qml");
+    mieruWizard->setSize(QSizeF(750,680)); QTest::qWait(100);
+    auto *wizardCombined=findVisualItem(mieruWizard,"combinedTransportButton");
+    auto *mieruWizardList=findVisualItem(mieruWizard,"protocolInstallList");
+    auto *mieruWizardInstall=findVisualItem(mieruWizard,"protocolWizardInstallButton");
+    if (!wizardCombined || !wizardCombined->isVisible() || !mieruWizardList || !mieruWizardInstall) qFatal("Mieru wizard combined selector missing");
+    auto combinedPoint=wizardCombined->mapToScene(QPointF(wizardCombined->width()/2,wizardCombined->height()/2)).toPoint();
+    QTest::mouseClick(&window,Qt::LeftButton,Qt::NoModifier,combinedPoint); QTest::qWait(30);
+    QMetaObject::invokeMethod(mieruWizardList,"positionViewAtEnd"); QTest::qWait(100);
+    auto installPoint=mieruWizardInstall->mapToScene(QPointF(mieruWizardInstall->width()/2,mieruWizardInstall->height()/2)).toPoint();
+    QTest::mouseClick(&window,Qt::LeftButton,Qt::NoModifier,installPoint); QTest::qWait(30);
+    if (installController->property("lastInstallTransport").toInt()!=2) qFatal("Mieru combined install did not dispatch existing enum value 2");
+    delete mieruWizard;
+    qInfo("PASS: Mieru wizard combined transport click and install dispatch");
+    model("ContainersModel", containers);
+    qInfo("PASS: Naive wizard domain validation and actual Install click dispatch");
     auto *hysteriaSettings = create("Pages2/PageProtocolHysteria2Settings.qml");
     hysteriaSettings->setSize(QSizeF(750, 680));
     QTest::qWait(150);
@@ -321,13 +425,13 @@ int main(int argc, char **argv)
     QTest::qWait(50);
     if (installController->property("hysteria2UpdateCalls").toInt() != 1)
         qFatal("Hysteria update click was not dispatched");
-    QMetaObject::invokeMethod(installController, "installLogMessage", Q_ARG(QString, QStringLiteral("Downloading Hysteria v2.12.2")));
+    QMetaObject::invokeMethod(installController, "installLogMessage", Q_ARG(QString, QStringLiteral("Downloading Hysteria v2.13.0")));
     QTest::qWait(50);
     auto *hysteriaLogPanel = findVisualItem(hysteriaSettings, "hysteriaUpdateLogPanel");
     if (!hysteriaLogPanel || !hysteriaLogPanel->isVisible()
             || !hysteriaSettings->property("updateLogText").toString().contains("Downloading Hysteria"))
         qFatal("Live Hysteria server log was not rendered");
-    installController->setProperty("hysteria2InstalledVersion", "v2.12.2");
+    installController->setProperty("hysteria2InstalledVersion", "v2.13.0");
     installController->setProperty("hysteria2UpdateAvailable", false);
     QMetaObject::invokeMethod(installController, "hysteria2UpdateFinished",
                               Q_ARG(bool, true), Q_ARG(QString, QStringLiteral("Hysteria updated")));

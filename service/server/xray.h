@@ -34,6 +34,7 @@ private:
 
     void sockCallback(uintptr_t fd);
     void logHandler(char* str);
+    std::atomic<bool> m_loopbackRouter{false};
 
 #ifdef Q_OS_LINUX
     QByteArray m_defaultIfaceName;

@@ -76,6 +76,18 @@ void ConnectionController::openConnection()
     QJsonObject containerConfig = m_containersModel->getContainerConfig(container);
     ServerCredentials credentials = m_serversModel->getServerCredentials(serverIndex);
 
+    if (container == DockerContainer::NaiveProxy) {
+        const auto profile = QJsonDocument::fromJson(containerConfig.value(config_key::naiveproxy).toObject()
+            .value(config_key::last_config).toString().toUtf8()).object();
+        if (!profile.value("udp_hysteria").isObject()) {
+            if (!credentials.isValid()) { emit connectionErrorOccurred(ErrorCode::TlsCertificateTrustMissing); return; }
+            const auto code = vpnConfigurationController.createProtocolConfigForContainer(credentials, container, containerConfig);
+            if (code != ErrorCode::NoError) { emit connectionErrorOccurred(code); return; }
+            m_settings->setContainerConfig(serverIndex, container, containerConfig);
+            m_serversModel->resetModel();
+        }
+    }
+
     // Upgrade the local trust envelope using read-only SSH, without reinstalling
     // or rewriting the VPS. Read-only shared profiles need a new pinned export.
     if (container == DockerContainer::Hysteria2 || container == DockerContainer::AnyTls) {

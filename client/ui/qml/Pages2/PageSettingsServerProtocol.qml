@@ -118,6 +118,8 @@ PageType {
                     case ProtocolEnum.Xray: XrayConfigModel.updateModel(ProtocolsModel.getConfig()); break;
                     case ProtocolEnum.Hysteria2: Hysteria2ConfigModel.updateModel(ProtocolsModel.getConfig()); break;
                     case ProtocolEnum.AnyTls: AnyTlsConfigModel.updateModel(ProtocolsModel.getConfig()); break;
+                    case ProtocolEnum.NaiveProxy: NaiveProxyConfigModel.updateModel(ProtocolsModel.getConfig()); break;
+                    case ProtocolEnum.Mieru: MieruConfigModel.updateModel(ProtocolsModel.getConfig()); break;
                     case ProtocolEnum.Sftp: SftpConfigModel.updateModel(ProtocolsModel.getConfig()); break;
                     case ProtocolEnum.Socks5Proxy: Socks5ProxyConfigModel.updateModel(ProtocolsModel.getConfig()); break;
                     }

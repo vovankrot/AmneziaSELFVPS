@@ -9,6 +9,8 @@
 #include "configurators/xray_configurator.h"
 #include "configurators/hysteria2_configurator.h"
 #include "configurators/anytls_configurator.h"
+#include "configurators/naiveproxy_configurator.h"
+#include "configurators/mieru_configurator.h"
 
 VpnConfigurationsController::VpnConfigurationsController(const std::shared_ptr<Settings> &settings,
                                                          QSharedPointer<ServerController> serverController, QObject *parent)
@@ -28,6 +30,8 @@ QScopedPointer<ConfiguratorBase> VpnConfigurationsController::createConfigurator
     case Proto::SSXray: return QScopedPointer<ConfiguratorBase>(new SSXrayConfigurator(m_settings, m_serverController));
     case Proto::Hysteria2: return QScopedPointer<ConfiguratorBase>(new Hysteria2Configurator(m_settings, m_serverController));
     case Proto::AnyTls: return QScopedPointer<ConfiguratorBase>(new AnyTlsConfigurator(m_settings, m_serverController));
+    case Proto::NaiveProxy: return QScopedPointer<ConfiguratorBase>(new NaiveProxyConfigurator(m_settings, m_serverController));
+    case Proto::Mieru: return QScopedPointer<ConfiguratorBase>(new MieruConfigurator(m_settings, m_serverController));
     default: return QScopedPointer<ConfiguratorBase>();
     }
 }

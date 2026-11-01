@@ -168,6 +168,8 @@ void AmneziaApplication::init()
                                  [](QQuickWindow::SceneGraphError, const QString &msg) {
                                      qWarning() << "Scene graph error (suppressed):" << msg;
                                  });
+                // Retain the scene and graphics context across Activity pause:
+                // releasing the scene on hide can leave Qt's Android surface black.
                 win->setPersistentSceneGraph(true);
                 win->setPersistentGraphics(true);
 #endif

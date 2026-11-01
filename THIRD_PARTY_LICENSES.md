@@ -6,6 +6,16 @@ Each component is distributed under its own license as linked below.
 
 ---
 
+## NaïveProxy (Windows x64)
+
+- Source: https://github.com/klzgrad/naiveproxy/tree/v154.0.8037.49-5
+- Official unmodified Windows binary; version and hashes: `tools/naiveproxy/assets.lock.json`.
+- License: Chromium BSD-3-Clause; bundled notice: `naiveproxy/LICENSE`.
+- Server: https://github.com/klzgrad/forwardproxy/releases/tag/v2.11.7-naive2
+  (Apache-2.0 notice retained in the server image).
+
+---
+
 ## QtKeychain
 
 - Source: https://github.com/frankosterfeld/qtkeychain
@@ -147,3 +157,15 @@ Each component is distributed under its own license as linked below.
 - Source: https://github.com/OpenVPN/tap-windows6
 - License: tap-windows6 license
 - License Text: https://github.com/OpenVPN/tap-windows6/blob/master/COPYING
+
+---
+
+## Mieru / Mita
+
+- Source: https://github.com/enfein/mieru/tree/v3.39.0
+- License: GNU General Public License v3.0 or later (GPL-3.0-or-later)
+- License Text: `deploy/prebuilt-selfvps/windows/x64/mieru/LICENSE`
+- Windows client: pinned commit `bcd14b88d0fb7e7707bb80e5d7f6c33675d26c06`,
+  with local SOCKS UDP bind patch; source restoration, patch, build recipe
+  and hashes: `tools/mieru/README.md`, `tools/mieru/assets.lock.json`.
+- Linux server: unmodified official Mita 3.39.0.

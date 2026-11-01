@@ -40,7 +40,9 @@ namespace amnezia
             // Xray container. Appended at the end, not inserted next to Xray/SSXray, so
             // existing installs' persisted DockerContainer values (serialized as raw ints
             // in places) don't shift. by vovankrot
-            XrayReality
+            XrayReality,
+            NaiveProxy,
+            Mieru
         };
         Q_ENUM_NS(DockerContainer)
     } // namespace ContainerEnumNS

@@ -1,0 +1,33 @@
+{
+  "formatVersion": 1,
+  "reviewedOn": "2026-11-01",
+  "assets": [
+    {
+      "role": "windows-client",
+      "version": "v154.0.8037.49-5",
+      "url": "https://github.com/klzgrad/naiveproxy/releases/download/v154.0.8037.49-5/naiveproxy-v154.0.8037.49-5-win-x64.zip",
+      "archive_sha256": "36d14c117ed052c8d04d10a30db083423ad4e423c012c2ef2ca7286ec06afbbc",
+      "member_basename": "naive.exe",
+      "filename": "naive-windows-amd64.exe",
+      "sha256": "ecf6f56a834a3e945e703ddb766b32c8c474e9767d472bb0b45177c33300aa79"
+    },
+    {
+      "role": "linux-client",
+      "version": "v154.0.8037.49-5",
+      "url": "https://github.com/klzgrad/naiveproxy/releases/download/v154.0.8037.49-5/naiveproxy-v154.0.8037.49-5-linux-x64.tar.xz",
+      "archive_sha256": "80214dfea1767f6ecf63a3a79dc9f48b203460f51abc609357fff48dd5844c7d",
+      "member_basename": "naive",
+      "filename": "naive-linux-amd64",
+      "sha256": "f86c52be454eebc9134aad476f3fe91fcf90df7200c3df262a4d0a3d2de85464"
+    },
+    {
+      "role": "linux-server",
+      "version": "v2.11.7-naive2",
+      "url": "https://github.com/klzgrad/forwardproxy/releases/download/v2.11.7-naive2/caddy-forwardproxy-naive.tar.xz",
+      "archive_sha256": "c273dc07dd79c5919f97639cbdcb559d40ce90475dbd8aac80641b0a8c8065ff",
+      "member_basename": "caddy",
+      "filename": "caddy-naive-linux-amd64",
+      "sha256": "ee571de2ed6d68dd29c1f83e5dbc62d043982c65d73ea230b78389253743527c"
+    }
+  ]
+}

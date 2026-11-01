@@ -1,6 +1,7 @@
 """Real QUIC + Salamander + SOCKS data transfer across old/new Hysteria versions.
 Only loopback sockets and disposable test certificates/configurations are used.
 """
+import argparse
 import datetime
 import ipaddress
 import socket
@@ -16,7 +17,10 @@ from cryptography.x509.oid import NameOID
 
 ROOT=Path(__file__).resolve().parents[1]
 NEW=ROOT/'deploy/prebuilt-selfvps/windows/x64/hysteria/hysteria.exe'
-OLD=ROOT/'client/3rd-prebuilt/deploy-prebuilt/windows/x64/hysteria/hysteria.exe'
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument('--old-binary', type=Path,
+                    default=ROOT/'client/3rd-prebuilt/deploy-prebuilt/windows/x64/hysteria/hysteria.exe')
+OLD = parser.parse_args().old_binary.resolve()
 
 def port(kind):
     with socket.socket(socket.AF_INET,kind) as s:

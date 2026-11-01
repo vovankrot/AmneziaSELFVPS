@@ -12,6 +12,13 @@ client executable.
 
 ## Why this exists
 
+The Windows `naiveproxy/` folder contains the unmodified official
+NaïveProxy v154.0.8037.49-5 x64 binary and its bundled license. Its archive
+and executable hashes are pinned in `tools/naiveproxy/assets.lock.json`;
+the launcher also checks the executable SHA-256 before every connection.
+It is part of the common Windows installer starting with 5.0.0.38.
+
+
 `client/3rd-prebuilt` is a submodule pointing at Amnezia's repository. Anything
 dropped into its working tree lives only on the machine that put it there — it
 cannot be committed to this repository, so a fresh `git clone` produces a build
@@ -22,10 +29,12 @@ self-contained.
 
 | File | Source | Why it is here |
 |------|--------|----------------|
+| `windows/x64/amnezia_xray.dll` | Official Amnezia bindings plus XTLS/Xray-core 26.10.21 | Sources, pinned Go dependencies and compatibility shim: `tools/xray-bindings`. Preserves the old Salamander wire format for existing profiles. |
+| `android/libxray.aar` | Amnezia libxray plus XTLS/Xray-core 26.10.21 | Sources and build recipe: `tools/xray-mobile`. Four ABIs, 16 KiB ELF alignment, preserved geo assets and legacy Salamander compatibility. |
 | `windows/x64/mullvad-split-tunnel.sys`, `.inf`, `.cat` | Official Mullvad 1.3.0.0, source `0a0eb97f67d1dbcb3d08bda66d3b24f465d95475` | Signed driver update; client uses the 32-byte sublayer initialization ABI. Installer resets/unloads the old driver before replacement and stages the unchanged catalog through PnPUtil. Licenses and corresponding source URL are bundled in `licenses/mullvad-split-tunnel`. |
 | `windows/x64/mullvad-split-tunnel.sys`, `.inf`, `.cat` | Official signed Mullvad 1.3.0.0 | Client supports the new initialization ABI; installer resets and unloads the previous driver before replacement. Bundled licenses and source reference: `licenses/mullvad-split-tunnel`. |
 | `windows/x64/tunnel.dll` | [`amneziawg-windows`](https://github.com/amnezia-vpn/amneziawg-windows) v3.1.20260814 | AmneziaWG 3.1 support, including `RandomTrailers` and `DisableCookies`. The submodule's copy is an April 2026 build that predates AWG3 and **rejects** a config containing `HeaderProtectionKey` or `ContentPaddingAddition` outright, killing the tunnel rather than ignoring the keys. |
-| `windows/x64/hysteria/hysteria.exe` | Hysteria 2 | Protocol this fork added; never existed upstream. |
+| `windows/x64/hysteria/hysteria.exe` | [Hysteria 2.13.0](https://github.com/HyNetworks/hysteria/releases/tag/app/v2.13.0), commit `ca8fbd874fd6ca82413948de6dc5924405e103e1` | Windows amd64 release verified against upstream `hashes.txt`; SHA-256 and Go 1.26.8 toolchain recorded in `manifest.json`. |
 | `windows/x64/anytls/anytls-client.exe` | AnyTLS | Protocol this fork added; never existed upstream. |
 | `android/arm64-v8a/libwg-go.so`, `libwg.so`, `libwg-quick.so` | [`amneziawg-android`](https://github.com/amnezia-vpn/amneziawg-android) v3.0.1, NDK r27c | AmneziaWG 3 for Android. Same story as `tunnel.dll`: the submodule's build has no AWG3 support. `client/cmake/android.cmake` prefers these and warns when falling back. |
 
@@ -107,3 +116,8 @@ available toolchain information for each shipped executable/native library.
 or unrecorded binaries. Updating the manifest is a deliberate review step,
 not an automatic part of the build. The hardened AnyTLS rebuild procedure is
 documented in `tools/anytls-security/README.md`.
+
+Mieru 3.39.0 Windows x64 is built with Go 1.27.3 from pinned upstream source
+plus a private local SOCKS UDP bind patch. The server remains the official
+Mita release. Restore/build instructions and source/license provenance are
+in `tools/mieru/README.md`; all reviewed hashes are in its `assets.lock.json`.

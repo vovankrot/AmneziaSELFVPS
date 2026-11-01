@@ -12,6 +12,7 @@ Rectangle {
 
     property real rootWidth: root.width
     property int currentIndex
+    property bool allowCombined: false
 
     implicitWidth: transportProtoButtonGroup.implicitWidth
     implicitHeight: transportProtoButtonGroup.implicitHeight
@@ -36,7 +37,7 @@ Rectangle {
 
             hoverEnabled: root.enabled
 
-            implicitWidth: (rootWidth - 32) / 2
+            implicitWidth: (rootWidth - 32) / (root.allowCombined ? 3 : 2)
             text: "UDP"
 
             onClicked: {
@@ -50,12 +51,22 @@ Rectangle {
 
             hoverEnabled: root.enabled
 
-            implicitWidth: (rootWidth - 32) / 2
+            implicitWidth: (rootWidth - 32) / (root.allowCombined ? 3 : 2)
             text: "TCP"
 
             onClicked: {
                 root.currentIndex = 1
             }
+        }
+
+        HorizontalRadioButton {
+            objectName: "combinedTransportButton"
+            visible: root.allowCombined
+            checked: root.currentIndex === 2
+            hoverEnabled: root.enabled
+            implicitWidth: (rootWidth - 32) / 3
+            text: "TCP + UDP"
+            onClicked: root.currentIndex = 2
         }
     }
 }

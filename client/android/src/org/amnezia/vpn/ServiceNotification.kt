@@ -38,10 +38,12 @@ class ServiceNotification(private val context: Context) {
     }
 
     private val notificationManager = NotificationManagerCompat.from(context)
+    private var lastSpeedText: String? = null
 
     private val notificationBuilder = NotificationCompat.Builder(context, NOTIFICATION_CHANNEL_ID)
         .setShowWhen(false)
         .setOngoing(true)
+        .setOnlyAlertOnce(true)
         .setPriority(NotificationCompat.PRIORITY_DEFAULT)
         .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
         .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
@@ -61,6 +63,7 @@ class ServiceNotification(private val context: Context) {
 
     fun buildNotification(serverName: String?, protocol: String?, state: ProtocolState): Notification {
         val speedString = if (state == CONNECTED) zeroSpeed else null
+        lastSpeedText = speedString
 
         Log.v(TAG, "Build notification: $serverName, $state")
 
@@ -79,10 +82,10 @@ class ServiceNotification(private val context: Context) {
             .build()
     }
 
-    private fun buildNotification(speed: TrafficData): Notification =
+    private fun buildNotification(speedText: String): Notification =
         notificationBuilder
             .setWhen(System.currentTimeMillis())
-            .setSubText(getSpeedString(speed))
+            .setSubText(speedText)
             .build()
 
     fun isNotificationEnabled(): Boolean {
@@ -95,6 +98,10 @@ class ServiceNotification(private val context: Context) {
 
     @SuppressLint("MissingPermission")
     fun updateNotification(serverName: String?, protocol: String?, state: ProtocolState) {
+        if (state == DISCONNECTED || state == ProtocolState.UNKNOWN) {
+            cancel()
+            return
+        }
         if (context.isNotificationPermissionGranted()) {
             Log.v(TAG, "Update notification: $serverName, $state")
             notificationManager.notify(NOTIFICATION_ID, buildNotification(serverName, protocol, state))
@@ -104,8 +111,16 @@ class ServiceNotification(private val context: Context) {
     @SuppressLint("MissingPermission")
     fun updateSpeed(speed: TrafficData) {
         if (context.isNotificationPermissionGranted()) {
-            notificationManager.notify(NOTIFICATION_ID, buildNotification(speed))
+            val speedText = getSpeedString(speed)
+            if (speedText == lastSpeedText) return
+            lastSpeedText = speedText
+            notificationManager.notify(NOTIFICATION_ID, buildNotification(speedText))
         }
+    }
+
+    fun cancel() {
+        lastSpeedText = null
+        notificationManager.cancel(NOTIFICATION_ID)
     }
 
     private fun getSpeedString(traffic: TrafficData) =

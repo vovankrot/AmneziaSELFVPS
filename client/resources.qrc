@@ -140,6 +140,14 @@
         <file>server_scripts/anytls/run_container.sh</file>
         <file>server_scripts/anytls/start.sh</file>
         <file>server_scripts/anytls/template.json</file>
+        <file>server_scripts/naiveproxy/Dockerfile</file>
+        <file>server_scripts/naiveproxy/run_container.sh</file>
+        <file>server_scripts/naiveproxy/configure_container.sh</file>
+        <file>server_scripts/naiveproxy/start.sh</file>
+        <file>server_scripts/mieru/Dockerfile</file>
+        <file>server_scripts/mieru/configure_container.sh</file>
+        <file>server_scripts/mieru/run_container.sh</file>
+        <file>server_scripts/mieru/start.sh</file>
         <file>ui/qml/Components/AdLabel.qml</file>
         <file>ui/qml/Components/ConnectButton.qml</file>
         <file>ui/qml/Components/DesktopTopNavigation.qml</file>
@@ -227,6 +235,8 @@
         <file>ui/qml/Pages2/PageProtocolXraySettings.qml</file>
         <file>ui/qml/Pages2/PageProtocolHysteria2Settings.qml</file>
         <file>ui/qml/Pages2/PageProtocolAnyTlsSettings.qml</file>
+        <file>ui/qml/Pages2/PageProtocolNaiveProxySettings.qml</file>
+        <file>ui/qml/Pages2/PageProtocolMieruSettings.qml</file>
         <file>ui/qml/Pages2/PageServiceDnsSettings.qml</file>
         <file>ui/qml/Pages2/PageServiceSftpSettings.qml</file>
         <file>ui/qml/Pages2/PageServiceSocksProxySettings.qml</file>

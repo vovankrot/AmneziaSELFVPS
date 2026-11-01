@@ -95,6 +95,8 @@ PageLoader::PageEnum ProtocolsModel::serverProtocolPage(Proto protocol) const
     case Proto::Xray: return PageLoader::PageEnum::PageProtocolXraySettings;
     case Proto::Hysteria2: return PageLoader::PageEnum::PageProtocolHysteria2Settings;
     case Proto::AnyTls: return PageLoader::PageEnum::PageProtocolAnyTlsSettings;
+    case Proto::NaiveProxy: return PageLoader::PageEnum::PageProtocolNaiveProxySettings;
+    case Proto::Mieru: return PageLoader::PageEnum::PageProtocolMieruSettings;
     
     // non-vpn
     case Proto::TorWebSite: return PageLoader::PageEnum::PageServiceTorWebsiteSettings;

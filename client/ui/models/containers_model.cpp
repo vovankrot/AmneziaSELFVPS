@@ -27,6 +27,8 @@ bool isCuratedInstallableVpn(amnezia::DockerContainer container)
     case amnezia::DockerContainer::Xray:
     case amnezia::DockerContainer::XrayReality:
     case amnezia::DockerContainer::SSXray:
+    case amnezia::DockerContainer::Mieru:
+    case amnezia::DockerContainer::NaiveProxy:
     case amnezia::DockerContainer::Hysteria2:
         return true;
     default:

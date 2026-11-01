@@ -40,6 +40,8 @@
 #include "ui/models/api/apiSubscriptionPlansModel.h"
 #include "ui/models/appSplitTunnelingModel.h"
 #include "ui/models/protocols/anyTlsConfigModel.h"
+#include "ui/models/protocols/naiveProxyConfigModel.h"
+#include "ui/models/protocols/mieruConfigModel.h"
 #include "ui/models/clientManagementModel.h"
 #include "ui/models/protocols/awgConfigModel.h"
 #include "ui/models/protocols/hysteria2ConfigModel.h"
@@ -155,6 +157,8 @@ private:
     QScopedPointer<XrayConfigModel> m_xrayConfigModel;
     QScopedPointer<Hysteria2ConfigModel> m_hysteria2ConfigModel;
     QScopedPointer<AnyTlsConfigModel> m_anyTlsConfigModel;
+    QScopedPointer<NaiveProxyConfigModel> m_naiveProxyConfigModel;
+    QScopedPointer<MieruConfigModel> m_mieruConfigModel;
     QScopedPointer<WireGuardConfigModel> m_wireGuardConfigModel;
     QScopedPointer<AwgConfigModel> m_awgConfigModel;
     QScopedPointer<SftpConfigModel> m_sftpConfigModel;

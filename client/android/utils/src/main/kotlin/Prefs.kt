@@ -13,8 +13,10 @@ private const val SECURE_PREFS_FILE = "$PREFS_FILE.secure"
 
 object Prefs {
     private lateinit var app: Application
-    val prefs: SharedPreferences
-        get() = try {
+    // Tink keysets and the Android Keystore wrapper are expensive to construct.
+    // SharedPreferences is thread-safe; reuse one instance in each app process.
+    val prefs: SharedPreferences by lazy {
+        try {
             EncryptedSharedPreferences(
                 app,
                 SECURE_PREFS_FILE,
@@ -24,6 +26,7 @@ object Prefs {
             Log.e(TAG, "Getting Encryption Storage failed: $e, plaintext fallback")
             app.getSharedPreferences(PREFS_FILE, Context.MODE_PRIVATE)
         }
+    }
 
     fun init(app: Application) {
         Log.v(TAG, "Init Prefs")

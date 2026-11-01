@@ -25,7 +25,7 @@ foreach ($directory in @('deploy\prebuilt-selfvps\windows\x64', 'deploy\prebuilt
     $folder = Join-Path $Root $directory
     if (-not (Test-Path -LiteralPath $folder)) { continue }
     foreach ($file in (Get-ChildItem -LiteralPath $folder -Recurse -File)) {
-        if ($file.Extension -in @('.exe', '.dll', '.sys', '.so', '.inf', '.cat') -and -not $seen.Contains($file.FullName)) {
+        if ($file.Extension -in @('.exe', '.dll', '.sys', '.so', '.inf', '.cat', '.aar') -and -not $seen.Contains($file.FullName)) {
             throw "Unrecorded prebuilt: $($file.FullName)"
         }
     }

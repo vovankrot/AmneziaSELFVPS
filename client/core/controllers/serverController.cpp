@@ -1,4 +1,5 @@
 #include "serverController.h"
+#include "core/naiveProxyConfig.h"
 
 #include <QCryptographicHash>
 #include <QDateTime>
@@ -12,6 +13,7 @@
 #include <QPointer>
 #include <QScopeGuard>
 #include "core/protocolInstallHealth.h"
+#include "core/packageManagerProbe.h"
 #include <QRegularExpression>
 #include <QTemporaryFile>
 #include <QThread>
@@ -192,7 +194,8 @@ ErrorCode ServerController::runContainerScript(const ServerCredentials &credenti
     const bool strict = container == DockerContainer::WireGuard || container == DockerContainer::Awg
         || container == DockerContainer::Awg2 || container == DockerContainer::Xray
         || container == DockerContainer::XrayReality || container == DockerContainer::SSXray
-        || container == DockerContainer::Hysteria2 || container == DockerContainer::AnyTls;
+        || container == DockerContainer::Hysteria2 || container == DockerContainer::AnyTls
+        || container == DockerContainer::NaiveProxy || container == DockerContainer::Mieru;
     if (!strict && !script.trimmed().endsWith("exit 0")) script.append("\nexit 0\n");
 
     const QByteArray scriptBytes = script.toUtf8();
@@ -654,7 +657,8 @@ ErrorCode ServerController::setupContainer(const ServerCredentials &credentials,
 
     const bool retainPrevious = isWgLike || isXrayLike
         || container == DockerContainer::SSXray
-        || container == DockerContainer::Hysteria2 || container == DockerContainer::AnyTls;
+        || container == DockerContainer::Hysteria2 || container == DockerContainer::AnyTls
+        || container == DockerContainer::NaiveProxy || container == DockerContainer::Mieru;
     // Build before stopping the previous installation. Its image ID and
     // writable layer remain attached to a retained container until health passes.
     if (retainPrevious) {
@@ -737,8 +741,8 @@ ErrorCode ServerController::setupContainer(const ServerCredentials &credentials,
         qDebug().noquote() << "Restored OpenVPN PKI after reinstall";
     }
 
-    if (container == DockerContainer::Hysteria2 || container == DockerContainer::AnyTls) {
-        const QString directory = container == DockerContainer::Hysteria2 ? "hysteria2" : "anytls";
+    if (container == DockerContainer::Hysteria2 || container == DockerContainer::AnyTls || container == DockerContainer::NaiveProxy || container == DockerContainer::Mieru) {
+        const QString directory = container == DockerContainer::Hysteria2 ? "hysteria2" : container == DockerContainer::NaiveProxy ? "naiveproxy" : container == DockerContainer::Mieru ? "mieru" : "anytls";
         e = runScript(credentials,QString(
             "set -o pipefail\nexisting=$(sudo docker ps -aq --filter 'name=^%1$') || exit 1; "
             "if [ -n \"$existing\" ]; then "
@@ -1272,7 +1276,8 @@ ErrorCode ServerController::runContainerWorker(const ServerCredentials &credenti
     const bool strict = container == DockerContainer::WireGuard || container == DockerContainer::Awg
         || container == DockerContainer::Awg2 || container == DockerContainer::Xray
         || container == DockerContainer::XrayReality || container == DockerContainer::SSXray
-        || container == DockerContainer::Hysteria2 || container == DockerContainer::AnyTls;
+        || container == DockerContainer::Hysteria2 || container == DockerContainer::AnyTls
+        || container == DockerContainer::NaiveProxy || container == DockerContainer::Mieru;
     ErrorCode e = runScript(credentials,
                             (strict ? QString("set -e\n") : QString())
                             + replaceVars(amnezia::scriptData(ProtocolScriptType::run_container, container),
@@ -1361,13 +1366,26 @@ ErrorCode ServerController::verifyProtocolIsReady(const ServerCredentials &crede
     case DockerContainer::SSXray: kind=Kind::Xray; fallback=protocols::ssxray::defaultPort; break;
     case DockerContainer::Hysteria2: kind=Kind::Hysteria2; fallback=protocols::hysteria2::defaultPort; break;
     case DockerContainer::AnyTls: kind=Kind::AnyTls; fallback=protocols::anytls::defaultPort; break;
+    case DockerContainer::NaiveProxy: kind=Kind::NaiveProxy; fallback="8443"; break;
+    case DockerContainer::Mieru: kind=Kind::Mieru; fallback="43881"; break;
     default: return ErrorCode::NoError;
     }
     const auto protocol=config.value(ContainerProps::containerTypeToProtocolString(container)).toObject();
     const auto value=protocol.value(config_key::port);
     const int port=value.isDouble() ? value.toInt() : value.toString(fallback).toInt();
-    const QString probe=ProtocolInstallHealth::probe(ContainerProps::containerToString(container),kind,port);
+    QString probe=ProtocolInstallHealth::probe(ContainerProps::containerToString(container),kind,port);
     if (probe.isEmpty()) return ErrorCode::ServerCheckFailed;
+    if (container == DockerContainer::NaiveProxy) {
+        // A listening Caddy is not enough: ACME may still be issuing its certificate.
+        const QString tlsCheck = "domain=$(cat /opt/amnezia/naiveproxy/domain) && port=$(cat /opt/amnezia/naiveproxy/port) && "
+            "case \"$domain\" in *[!0-9.]*) set -- -verify_hostname \"$domain\";; *) set -- -verify_ip \"$domain\";; esac; "
+            "timeout 4 openssl s_client -connect 127.0.0.1:\"$port\" -servername \"$domain\" "
+            "\"$@\" -verify_return_error -CApath /etc/ssl/certs </dev/null >/dev/null 2>&1";
+        probe += QString(" && sudo docker exec %1 sh -c %2")
+            .arg(ContainerProps::containerToString(container), ProtocolInstallHealth::quote(tlsCheck));
+        return runScript(credentials, QString("for attempt in $(seq 1 40); do %1 && exit 0; sleep 1; done; exit 1").arg(probe),
+                         nullptr, nullptr, 180000, 210000);
+    }
     const QString script=QString("for attempt in $(seq 1 15); do %1 && exit 0; sleep 1; done; exit 1").arg(probe);
     return runScript(credentials,script,nullptr,nullptr,30000,45000);
 }
@@ -1422,7 +1440,21 @@ ServerController::Vars ServerController::genVarsForScript(const ServerCredential
     const QJsonObject &socks5ProxyConfig = config.value(ProtocolProps::protoToString(Proto::Socks5Proxy)).toObject();
 
     Vars vars;
+    if (container == DockerContainer::NaiveProxy) {
+        const auto naive = config.value(config_key::naiveproxy).toObject();
+        // Sanitise before inserting into any shell/Caddy text, including imported configs.
+        QString naiveIdentity = naive.value(config_key::site).toString().toLower();
+        if (naiveIdentity.isEmpty()) naiveIdentity = NetworkUtilities::getIPAddress(credentials.hostName);
+        vars.append({"$NAIVE_DOMAIN", (NaiveProxyConfig::validDomain(naiveIdentity) || NaiveProxyConfig::publicIPv4(naiveIdentity))
+                        ? naiveIdentity : QString()});
+        const int naivePort = naive.value(config_key::port).toString("8443").toInt();
+        vars.append({"$NAIVE_PORT", naivePort > 0 && naivePort <= 65535 && naivePort != 80 ? QString::number(naivePort) : QString()});
+    }
 
+    if (container == DockerContainer::Mieru) {
+        const int port = config.value(config_key::mieru).toObject().value(config_key::port).toString("43881").toInt();
+        vars.append({"$MIERU_PORT", port >= 1025 && port <= 65535 ? QString::number(port) : QString()});
+    }
     vars.append({ { "$REMOTE_HOST", credentials.hostName } });
 
     // OpenVPN vars
@@ -1756,6 +1788,11 @@ QString ServerController::buildXrayFinalMaskBlock(const QString &maskType, const
         return {};
     }
 
+    // Old cores ignored packetSize for Salamander. New cores use it to select
+    // Gecko, which would silently break existing phones and other old clients.
+    const QString packetSizeSetting = maskType == QStringLiteral("salamander") ? QString()
+        : QStringLiteral(",\n                                \"packetSize\": \"%1\"").arg(packetSize);
+
     // $XRAY_SALAMANDER_PASSWORD is intentionally left unresolved here: on the server side the
     // shell expands it inside the heredoc, and on the client side XrayConfigurator substitutes
     // the password it read back from the server.
@@ -1765,13 +1802,12 @@ QString ServerController::buildXrayFinalMaskBlock(const QString &maskType, const
                           "                        {\n"
                           "                            \"type\": \"%1\",\n"
                           "                            \"settings\": {\n"
-                          "                                \"password\": \"$XRAY_SALAMANDER_PASSWORD\",\n"
-                          "                                \"packetSize\": \"%2\"\n"
+                          "                                \"password\": \"$XRAY_SALAMANDER_PASSWORD\"%2\n"
                           "                            }\n"
                           "                        }\n"
                           "                    ]\n"
                           "                }")
-            .arg(maskType, packetSize);
+            .arg(maskType, packetSizeSetting);
 }
 
 QString ServerController::replaceVars(const QString &script, const Vars &vars)
@@ -1945,6 +1981,7 @@ ErrorCode ServerController::isUserInSudo(const ServerCredentials &credentials, D
 
 ErrorCode ServerController::isServerDpkgBusy(const ServerCredentials &credentials, DockerContainer container)
 {
+    const auto clearBusyState = qScopeGuard([this] { emit serverIsBusy(false); });
     // NOTE: Do NOT reset m_cancelInstallation or m_sshClient cancel here!
     // A pending cancel request from a previous step must be respected.
     // NOTE: This method is called from a worker thread (QtConcurrent::run in installController),
@@ -1983,13 +2020,15 @@ ErrorCode ServerController::isServerDpkgBusy(const ServerCredentials &credential
 
         if (stdOut.contains("Package manager not found"))
             return ErrorCode::ServerPacketManagerError;
-        if (stdOut.contains("ps not installed"))
-            return ErrorCode::NoError;
-
-        if (stdOut.trimmed().isEmpty()) {
+        const auto probe = amnezia::parsePackageManagerProbe(stdOut);
+        if (probe == amnezia::PackageManagerProbe::Unknown) {
+            emit logLineReady(tr("Package manager status could not be determined. Installation stopped."));
+            return ErrorCode::ServerPacketManagerError;
+        }
+        if (probe == amnezia::PackageManagerProbe::Free) {
             return ErrorCode::NoError;
         } else {
-            qDebug().noquote() << "dpkg busy, fuser output:" << stdOut;
+            qDebug().noquote() << "Package manager process probe:" << stdOut;
             emit logLineReady(tr("Package manager is busy (attempt %1/30), waiting 10s... Output: %2")
                               .arg(i + 1).arg(stdOut.trimmed()));
             emit serverIsBusy(true);

@@ -47,6 +47,7 @@ PageType {
 
     ListViewType {
         id: listView
+        objectName: "protocolInstallList"
 
         anchors.top: backButton.bottom
         anchors.bottom: parent.bottom
@@ -94,6 +95,18 @@ PageType {
 
                 headerText: qsTr("Setup %1").arg(name)
                 descriptionText: description
+            }
+
+            TextFieldWithHeaderType {
+                id: naiveDomainField
+                textField.objectName: "naiveWizardDomainEdit"
+                Layout.fillWidth: true
+                Layout.leftMargin: 16
+                Layout.rightMargin: 16
+                Layout.topMargin: 24
+                visible: ContainerProps.defaultProtocol(dockerContainer) === ProtocolEnum.NaiveProxy
+                headerText: qsTr("Домен (необязательно) — пустое поле использует IP VPS")
+                checkEmptyText: false
             }
 
             BasicButtonType {
@@ -221,12 +234,23 @@ PageType {
 
             TransportProtoSelector {
                 id: transportProtoSelector
+                objectName: "wizardTransportSelector"
+                allowCombined: effectiveInstallProtocol(anyTlsSwitcher.visible && anyTlsSwitcher.checked) === ProtocolEnum.Mieru
 
                 Layout.fillWidth: true
                 Layout.rightMargin: 16
                 Layout.leftMargin: 16
 
                 rootWidth: root.width
+            }
+
+            ParagraphTextType {
+                visible: transportProtoSelector.allowCombined
+                Layout.fillWidth: true
+                Layout.leftMargin: 16
+                Layout.rightMargin: 16
+                Layout.topMargin: 16
+                text: qsTr("В любом режиме передаются TCP и UDP приложений. TCP + UDP выбирает транспорт до VPS случайно для нового соединения, без гарантированного резервирования при блокировке.")
             }
 
             TextFieldWithHeaderType {
@@ -280,6 +304,7 @@ PageType {
                 Layout.leftMargin: 16
 
                 text: qsTr("Install")
+                objectName: "protocolWizardInstallButton"
 
                 clickedFunc: function() {
                     if (!port.textField.acceptableInput &&
@@ -289,9 +314,17 @@ PageType {
                         return
                     }
 
+                    if (naiveDomainField.visible && naiveDomainField.textField.text !== "" && !/^(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,63}$/.test(naiveDomainField.textField.text) && !/^(?:[0-9]{1,3}\.){3}[0-9]{1,3}$/.test(naiveDomainField.textField.text)) {
+                        naiveDomainField.errorText = qsTr("Укажите домен без https:// и пути")
+                        return
+                    }
+                    if (naiveDomainField.visible && port.textField.text === "80") {
+                        port.errorText = qsTr("Порт 80 нужен для выпуска сертификата")
+                        return
+                    }
                     PageController.goToPage(PageEnum.PageSetupWizardInstalling);
                     InstallController.install(dockerContainer, port.textField.text, transportProtoSelector.currentIndex,
-                                              anyTlsSwitcher.visible && anyTlsSwitcher.checked)
+                                              anyTlsSwitcher.visible && anyTlsSwitcher.checked, naiveDomainField.textField.text)
                 }
             }
 

@@ -2,6 +2,15 @@
   "formatVersion": 1,
   "files": [
     {
+      "path": "deploy/prebuilt-selfvps/windows/x64/amnezia_xray.dll",
+      "sha256": "0cfe07022de159afe9b60ea9c47b855920f25574c1416578ba1c7f6d40beddfa",
+      "source": "https://github.com/amnezia-vpn/amnezia-xray-bindings",
+      "revision": "f9871bb9344e69a61865b9a2efba029e125ec980 + XTLS/Xray-core v26.10.21 (1b1647cd9ddf) + legacy Salamander normalization + tools/xray-core-compat (public-address VLESS/mKCP/Salamander guard)",
+      "architecture": "windows-x64",
+      "toolchain": "go1.27.3",
+      "license": "GPL-3.0 (bindings); MPL-2.0 (Xray core)"
+    },
+    {
       "path": "deploy/prebuilt-selfvps/windows/x64/anytls/anytls-client.exe",
       "sha256": "2f6398e9d61623232d5f3fbfc218738244f28c7a22f0ac1bb2e326743fa2bb0a",
       "source": "https://github.com/anytls/anytls-go",
@@ -12,12 +21,21 @@
     },
     {
       "path": "deploy/prebuilt-selfvps/windows/x64/hysteria/hysteria.exe",
-      "sha256": "807ae5332a8fefeeff804923e057b6942acceaa11706ac7fa3db42f192c2fde1",
-      "source": "https://github.com/apernet/hysteria",
-      "revision": "2.12.2 (619a6f856b69fb7ee6a7a379e810e68b84004605)",
+      "sha256": "162ef8fe55dc7ec810dda662908f8e65ec36bd6da39cb87c3bd66184ab68f067",
+      "source": "https://github.com/HyNetworks/hysteria",
+      "revision": "2.13.0 (ca8fbd874fd6ca82413948de6dc5924405e103e1)",
       "architecture": "windows-x64",
-      "toolchain": "go1.26.6",
+      "toolchain": "go1.26.8",
       "license": "MIT"
+    },
+    {
+      "path": "deploy/prebuilt-selfvps/windows/x64/mieru/mieru.exe",
+      "sha256": "3249cfc793eef889d84266abd5bb1bb5679c767fdaece6a86b1f454baf979072",
+      "source": "https://github.com/enfein/mieru",
+      "revision": "v3.39.0 (bcd14b88d0fb7e7707bb80e5d7f6c33675d26c06) + tools/mieru/patch_local_udp.py; Go 1.27.3",
+      "architecture": "windows-x64",
+      "toolchain": "go1.27.3",
+      "license": "GPL-3.0-or-later; see mieru/LICENSE"
     },
     {
       "path": "deploy/prebuilt-selfvps/windows/x64/mullvad-split-tunnel.cat",
@@ -50,15 +68,22 @@
       "upstreamGitBlobSha1": "a3b826300e48acc385cbc8fe94fb138b6cf4ca20"
     },
     {
+      "path": "deploy/prebuilt-selfvps/windows/x64/naiveproxy/naive.exe",
+      "sha256": "ecf6f56a834a3e945e703ddb766b32c8c474e9767d472bb0b45177c33300aa79",
+      "source": "https://github.com/klzgrad/naiveproxy",
+      "revision": "v154.0.8037.49-5; official Windows x64 release",
+      "architecture": "windows-x64",
+      "toolchain": "Not embedded; inherited audited binary snapshot",
+      "license": "BSD-3-Clause; see naiveproxy/LICENSE"
+    },
+    {
       "path": "deploy/prebuilt-selfvps/windows/x64/tunnel.dll",
       "sha256": "bfa249989ba3ebc9c94808aa431d2ed8ec1a5a4a65d4a2bccfafe7d03757ae0d",
       "source": "https://github.com/amnezia-vpn/amneziawg-windows",
-      "revision": "v3.1.20260814 (e90531d15802cb976773f3b63443bc281f738ca3)",
+      "revision": "3.0.2",
       "architecture": "windows-x64",
-      "toolchain": "go1.25.0 / WinLibs GCC UCRT",
-      "license": "MIT",
-      "sourceArchiveSha256": "3b1def00ab9ce792d246616c4d0d99964301fab25e6c54622c6345c131f69b46",
-      "sourceArchiveUrl": "https://api.github.com/repos/amnezia-vpn/amneziawg-windows/zipball/e90531d15802cb976773f3b63443bc281f738ca3"
+      "toolchain": "go1.25.0",
+      "license": "MIT"
     },
     {
       "path": "deploy/prebuilt-selfvps/android/arm64-v8a/libwg-go.so",
@@ -86,6 +111,15 @@
       "architecture": "arm64-v8a",
       "toolchain": "Not embedded; inherited audited binary snapshot",
       "license": "Apache-2.0 / bundled upstream licenses"
+    },
+    {
+      "path": "deploy/prebuilt-selfvps/android/libxray.aar",
+      "sha256": "829eb55696a139d741613de99e94eda970de29a5809a0ca27808e550875b90eb",
+      "source": "https://github.com/amnezia-vpn/amnezia-libxray",
+      "revision": "e8cc06d7427251fa549093e7cc32c28b0f5fbafa + XTLS/Xray-core v26.10.21 (1b1647cd9ddf) + legacy Salamander normalization + tools/xray-core-compat (public-address VLESS/mKCP/Salamander guard)",
+      "architecture": "android-multi-abi",
+      "toolchain": "Not embedded; inherited audited binary snapshot",
+      "license": "MIT (wrapper); MPL-2.0 (Xray core)"
     },
     {
       "path": "client/3rd-prebuilt/deploy-prebuilt/windows/x64/amnezia_xray.dll",

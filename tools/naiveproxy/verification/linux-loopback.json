@@ -1,0 +1,28 @@
+{
+  "checks": [
+    "generated production Caddyfile parsed, authenticated and probe-resistant",
+    "Caddy configuration validation",
+    "unauthenticated website fallback",
+    "https/1 MiB download integrity",
+    "https/1 MiB upload integrity",
+    "https/inner HTTPS certificate verified",
+    "https/4 concurrent streams",
+    "https/unapproved destination port refused",
+    "https/SOCKS UDP explicitly unsupported",
+    "https/Naive padding negotiated",
+    "https/bad-auth refused",
+    "https/untrusted-tls refused",
+    "quic/1 MiB download integrity",
+    "quic/1 MiB upload integrity",
+    "quic/inner HTTPS certificate verified",
+    "quic/4 concurrent streams",
+    "quic/unapproved destination port refused",
+    "quic/SOCKS UDP explicitly unsupported",
+    "quic/Naive padding negotiated",
+    "quic/bad-auth refused",
+    "quic/untrusted-tls refused"
+  ],
+  "passed": 21,
+  "systemChanges": false,
+  "scope": "Linux WSL localhost, official binaries; no public server or Windows TUN test"
+}

@@ -84,7 +84,7 @@ PageType {
                         return qsTr("Hysteria %1 is installed on this VPS. The protocol is up to date.").arg(InstallController.hysteria2InstalledVersion)
                     }
                     if (InstallController.hysteria2InstalledVersion !== "") {
-                        return qsTr("Hysteria %1 is installed. Version 2.12.2 is available; keys and clients will be preserved.").arg(InstallController.hysteria2InstalledVersion)
+                        return qsTr("Hysteria %1 is installed. Version 2.13.0 is available; keys and clients will be preserved.").arg(InstallController.hysteria2InstalledVersion)
                     }
                     return qsTr("Could not check the server version. Check the SSH connection and retry.")
                 }

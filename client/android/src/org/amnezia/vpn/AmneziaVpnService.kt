@@ -17,7 +17,6 @@ import android.os.Looper
 import android.os.Message
 import android.os.Messenger
 import android.os.PowerManager
-import android.os.Process
 import androidx.annotation.MainThread
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
@@ -75,7 +74,6 @@ private const val PREFS_SERVER_INDEX = "LAST_SERVER_INDEX"
 // private const val STATISTICS_SENDING_TIMEOUT = 1000L
 private const val TRAFFIC_STATS_UPDATE_TIMEOUT = 1000L
 private const val DISCONNECT_TIMEOUT = 5000L
-private const val STOP_SERVICE_TIMEOUT = 5000L
 
 @SuppressLint("Registered")
 open class AmneziaVpnService : VpnService() {
@@ -83,6 +81,7 @@ open class AmneziaVpnService : VpnService() {
     private lateinit var mainScope: CoroutineScope
     private lateinit var connectionScope: CoroutineScope
     private var isServiceBound = false
+    private var isForeground = false
     private var vpnProto: VpnProto? = null
     private var protocolState = MutableStateFlow(UNKNOWN)
     private var serverName: String? = null
@@ -100,6 +99,7 @@ open class AmneziaVpnService : VpnService() {
     private var connectionJob: Job? = null
     private var disconnectionJob: Job? = null
     private var trafficStatsUpdateJob: Job? = null
+    private var networkListenerJob: Job? = null
     // private var statisticsSendingJob: Job? = null
     private lateinit var networkState: NetworkState
     private lateinit var trafficStats: TrafficStats
@@ -217,6 +217,8 @@ open class AmneziaVpnService : VpnService() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // Meet the foreground deadline even if configuration or consent fails.
+        startForegroundNotification()
         val isAlwaysOn = intent != null && intent.action == SERVICE_INTERFACE
 
         if (isAlwaysOn) {
@@ -229,12 +231,23 @@ open class AmneziaVpnService : VpnService() {
             Log.d(TAG, "Start service")
             connect(intent?.getStringExtra(MSG_VPN_CONFIG))
         }
+        return START_REDELIVER_INTENT
+    }
+
+    private fun startForegroundNotification() {
+        if (isForeground) return
         ServiceCompat.startForeground(
             this, NOTIFICATION_ID,
             serviceNotification.buildNotification(serverName, vpnProto?.label, protocolState.value),
             foregroundServiceTypeCompat
         )
-        return START_REDELIVER_INTENT
+        isForeground = true
+    }
+
+    private fun removeForegroundNotification() {
+        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+        isForeground = false
+        serviceNotification.cancel()
     }
 
     override fun onBind(intent: Intent?): IBinder? {
@@ -273,6 +286,10 @@ open class AmneziaVpnService : VpnService() {
 
     override fun onDestroy() {
         Log.d(TAG, "Destroy service")
+        removeForegroundNotification()
+        networkListenerJob?.cancel()
+        networkState.unbindNetworkListener()
+        stopTrafficStatsUpdateJob()
         unregisterBroadcastReceivers()
         runBlocking {
             disconnect()
@@ -280,17 +297,13 @@ open class AmneziaVpnService : VpnService() {
         }
         connectionScope.cancel()
         mainScope.cancel()
+        clientMessengers.clear()
         super.onDestroy()
     }
 
     private fun stopService() {
         Log.d(TAG, "Stop service")
-        // the coroutine below will be canceled during the onDestroy call
-        mainScope.launch {
-            delay(STOP_SERVICE_TIMEOUT)
-            Log.w(TAG, "Stop service timeout, kill process")
-            Process.killProcess(Process.myPid())
-        }
+        removeForegroundNotification()
         stopSelf()
     }
 
@@ -330,6 +343,7 @@ open class AmneziaVpnService : VpnService() {
     }
 
     private fun registerScreenStateBroadcastReceivers() {
+        if (screenOnReceiver != null || screenOffReceiver != null) return
         if (serviceNotification.isNotificationEnabled()) {
             Log.d(TAG, "Register screen state broadcast receivers")
             screenOnReceiver = registerBroadcastReceiver(Intent.ACTION_SCREEN_ON) {
@@ -368,7 +382,15 @@ open class AmneziaVpnService : VpnService() {
             protocolState.drop(1).collect { protocolState ->
                 Log.d(TAG, "Protocol state changed: $protocolState")
 
-                serviceNotification.updateNotification(serverName, vpnProto?.label, protocolState)
+                if (protocolState == DISCONNECTED) {
+                    removeForegroundNotification()
+                } else if (isForeground) {
+                    serviceNotification.updateNotification(serverName, vpnProto?.label, protocolState)
+                }
+
+                // Persist before notifying clients: the activity may unbind and
+                // destroy the service as soon as it receives DISCONNECTED.
+                VpnStateStore.store { VpnState(protocolState, serverName, serverIndex, vpnProto) }
 
                 clientMessengers.send {
                     ServiceEvent.STATUS_CHANGED.packToMessage {
@@ -376,23 +398,26 @@ open class AmneziaVpnService : VpnService() {
                     }
                 }
 
-                VpnStateStore.store { VpnState(protocolState, serverName, serverIndex, vpnProto) }
-
                 when (protocolState) {
                     CONNECTED -> {
-                        networkState.bindNetworkListener()
+                        networkListenerJob?.cancel()
+                        networkListenerJob = mainScope.launch { networkState.bindNetworkListener() }
                         // if (isActivityConnected) launchSendingStatistics()
                         launchTrafficStatsUpdate()
                     }
 
                     DISCONNECTED -> {
+                        networkListenerJob?.cancel()
+                        networkListenerJob = null
                         networkState.unbindNetworkListener()
                         stopTrafficStatsUpdateJob()
                         // stopSendingStatistics()
-                        if (!isServiceBound) stopService()
+                        stopService()
                     }
 
                     DISCONNECTING -> {
+                        networkListenerJob?.cancel()
+                        networkListenerJob = null
                         networkState.unbindNetworkListener()
                         stopTrafficStatsUpdateJob()
                         // stopSendingStatistics()
@@ -433,7 +458,9 @@ open class AmneziaVpnService : VpnService() {
     @MainThread
     private fun enableNotification() {
         registerScreenStateBroadcastReceivers()
-        serviceNotification.updateNotification(serverName, vpnProto?.label, protocolState.value)
+        if (isForeground) {
+            serviceNotification.updateNotification(serverName, vpnProto?.label, protocolState.value)
+        }
         launchTrafficStatsUpdate()
     }
 
@@ -501,6 +528,7 @@ open class AmneziaVpnService : VpnService() {
         if (config == null) {
             onError("Invalid VPN config")
             protocolState.value = DISCONNECTED
+            stopService()
             return
         }
 
@@ -509,6 +537,7 @@ open class AmneziaVpnService : VpnService() {
         } catch (e: Exception) {
             onError("Invalid VPN config: ${e.message}")
             protocolState.value = DISCONNECTED
+            stopService()
             return
         }
 
@@ -516,8 +545,12 @@ open class AmneziaVpnService : VpnService() {
 
         if (!checkPermission()) {
             protocolState.value = DISCONNECTED
+            stopService()
             return
         }
+
+        // Reconnect can arrive over IPC while the stopped service is still bound.
+        startForegroundNotification()
 
         connectionJob = connectionScope.launch {
             disconnectionJob?.join()

@@ -334,6 +334,16 @@ QString Utils::hysteriaPath()
 #endif
 }
 
+QString Utils::mieruPath()
+{
+    return Utils::executable("mieru/mieru", true);
+}
+
+QString Utils::naiveproxyPath()
+{
+    return Utils::executable("naiveproxy/naive", true);
+}
+
 QString Utils::anytlsPath()
 {
 #ifdef Q_OS_WIN

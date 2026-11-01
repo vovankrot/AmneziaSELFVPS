@@ -1,4 +1,5 @@
 #include "client/core/protocolInstallHealth.h"
+#include "client/core/packageManagerProbe.h"
 #include <QCoreApplication>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -8,6 +9,15 @@ int main(int argc, char **argv)
 {
     QCoreApplication app(argc,argv);
     using namespace ProtocolInstallHealth;
+    if (argc == 2 && QString::fromLocal8Bit(argv[1]) == "--parse-busy") {
+        QByteArray output;
+        char buffer[4096];
+        while (const auto count = std::fread(buffer, 1, sizeof(buffer), stdin)) output.append(buffer, int(count));
+        const auto result = amnezia::parsePackageManagerProbe(QString::fromUtf8(output));
+        std::puts(result == amnezia::PackageManagerProbe::Free ? "free" :
+                  result == amnezia::PackageManagerProbe::Busy ? "busy" : "unknown");
+        return 0;
+    }
     if (argc == 4) {
         const QString name=QString::fromLocal8Bit(argv[1]);
         const auto kind=static_cast<Kind>(QString::fromLocal8Bit(argv[2]).toInt());

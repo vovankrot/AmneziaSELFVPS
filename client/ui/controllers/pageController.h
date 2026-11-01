@@ -66,6 +66,8 @@ namespace PageLoader
         PageProtocolXraySettings,
         PageProtocolHysteria2Settings,
         PageProtocolAnyTlsSettings,
+        PageProtocolNaiveProxySettings,
+        PageProtocolMieruSettings,
         PageProtocolAwgSettings,
         PageProtocolRaw,
 

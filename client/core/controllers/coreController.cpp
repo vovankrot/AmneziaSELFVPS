@@ -85,6 +85,10 @@ void CoreController::initModels()
     m_hysteria2ConfigModel.reset(new Hysteria2ConfigModel(this));
     m_engine->rootContext()->setContextProperty("Hysteria2ConfigModel", m_hysteria2ConfigModel.get());
 
+    m_mieruConfigModel.reset(new MieruConfigModel(this));
+    m_engine->rootContext()->setContextProperty("MieruConfigModel", m_mieruConfigModel.get());
+    m_naiveProxyConfigModel.reset(new NaiveProxyConfigModel(this));
+    m_engine->rootContext()->setContextProperty("NaiveProxyConfigModel", m_naiveProxyConfigModel.get());
     m_anyTlsConfigModel.reset(new AnyTlsConfigModel(this));
     m_engine->rootContext()->setContextProperty("AnyTlsConfigModel", m_anyTlsConfigModel.get());
 

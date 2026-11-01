@@ -70,5 +70,10 @@ foreach(abi IN ITEMS ${QT_ANDROID_ABIS})
     )
 endforeach()
 
-file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/3rd-prebuilt/3rd-prebuilt/xray/android/libxray.aar
-        DESTINATION ${CMAKE_CURRENT_SOURCE_DIR}/android/xray/libXray)
+set(SELFVPS_XRAY_AAR ${CMAKE_CURRENT_SOURCE_DIR}/../deploy/prebuilt-selfvps/android/libxray.aar)
+if(EXISTS ${SELFVPS_XRAY_AAR})
+    file(COPY ${SELFVPS_XRAY_AAR} DESTINATION ${CMAKE_CURRENT_SOURCE_DIR}/android/xray/libXray)
+    message(STATUS "Xray: using SELFVPS core 26.10.21 AAR")
+else()
+    message(FATAL_ERROR "Missing audited SELFVPS Xray AAR: ${SELFVPS_XRAY_AAR}")
+endif()

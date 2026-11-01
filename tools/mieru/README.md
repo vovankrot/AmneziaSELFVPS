@@ -1,0 +1,61 @@
+# Mieru 3.39.0 in SELFVPS
+
+Windows x64 client and Linux x64 server. Upstream tag `v3.39.0` resolves to
+commit `bcd14b88d0fb7e7707bb80e5d7f6c33675d26c06`.
+
+- Release: https://github.com/enfein/mieru/releases/tag/v3.39.0
+- Client documentation: https://github.com/enfein/mieru/blob/v3.39.0/docs/client-install.md
+- Server documentation: https://github.com/enfein/mieru/blob/v3.39.0/docs/server-install.md
+- License: GPL-3.0-or-later, bundled at `deploy/prebuilt-selfvps/windows/x64/mieru/LICENSE`.
+
+Both application TCP and UDP use the selected outer transport. The app offers
+TCP, UDP and TCP + UDP in the settings and installation wizard. Forced modes
+generate one `portBindings` entry; TCP + UDP generates both entries for the
+same VPS port. It uses upstream random selection for new transport connections,
+not traffic-type routing or guaranteed failover. Existing TCP/UDP choices stay
+unchanged. The persisted combined setting is `tcpandudp` (existing enum value 2),
+and the compact profile uses `TCP+UDP`.
+No domain, TLS certificate, Xray bridge or direct UDP fallback is needed.
+The isolated `amnezia-mieru` container exposes the configured port over both
+TCP and UDP. The server is the unmodified official Mita binary.
+
+The Windows client is built from the pinned upstream source with
+`patch_local_udp.py`. This private client-only helper binds the local SOCKS
+UDP relay to the IPv4 address of its corresponding local TCP connection,
+falling back to loopback. The production TCP listener uses loopback.
+Upstream otherwise binds that relay on all IPv4 interfaces. The patch does
+not change the protocol, server, generated code or public API. Outer UDP
+transport sockets remain under upstream transport management.
+
+Restore/build from the project root (Python, Go with toolchain download,
+and network access required):
+
+```powershell
+python tools/mieru/fetch.py
+python tools/mieru/build_client.py
+```
+
+`fetch.py` preserves the official client as a reference under `.local/mieru`;
+it never installs it over the patched product binary. The builder verifies
+the source archive, extracts into an isolated workspace, applies the patch,
+runs `go fmt`, `go vet` and SOCKS package tests, and builds with Go 1.27.3,
+`CGO_ENABLED=0`, `-trimpath -buildvcs=false -ldflags="-s -w"`. It verifies the
+reviewed output hash before replacing the product binary. Archive, reference,
+server and product hashes are recorded in `assets.lock.json`.
+
+The full upstream Docker test suite was not run: the local Docker Engine is
+unavailable. Actual Windows client tests against the isolated VPS container
+cover both outer transports, HTTPS with concurrent streams, 1 MiB TCP echo,
+1200/4096-byte UDP echo, DNS, wrong-password rejection and loopback relay
+binding. These tests do not activate the Windows TUN or validate games.
+
+The app uses foreground `mieru run`, a private temporary JSON, no RPC or
+global daemon configuration, and discards raw helper logs. Before TUN setup
+it probes real TCP and UDP. Helper failure stops the connection; cleanup
+uses the existing asynchronous tunnel teardown. Server password storage is
+private, and an existing password is retained during reconfiguration.
+
+Mita's default private TCP destination policy is retained. If AmneziaDNS is
+selected, this protocol uses 1.1.1.1/1.0.0.1 inside the VPN and displays a
+warning. Global DNS settings are unchanged. Other user DNS settings remain
+as configured; private TCP resolvers can be rejected by Mita.

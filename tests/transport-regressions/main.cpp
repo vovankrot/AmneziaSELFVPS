@@ -302,6 +302,25 @@ private slots:
             [&](bool ok, const QString &) { ++callbacks; success = ok; }, 200);
         QTRY_COMPARE(callbacks, 3); QVERIFY(!success); QVERIFY(service.calls.isEmpty());
     }
+    void stopDrainsBothLocalHybridHelpersBeforePolicyCleanup() {
+        QTemporaryDir dir; RoutingSource service;
+        QRemoteObjectHost host(QUrl("local:" + dir.path() + "/hybrid-stop"));
+        QVERIFY(host.enableRemoting(&service));
+        QRemoteObjectNode node; QVERIFY(node.connectToNode(host.hostUrl()));
+        QSharedPointer<IpcInterfaceReplica> iface(node.acquire<IpcInterfaceReplica>());
+        QTRY_VERIFY(iface->isReplicaValid());
+        QProcess tcp, udp;
+        for (auto *process : {&tcp, &udp}) {
+            process->start(qEnvironmentVariable("ComSpec"), {"/d", "/c", "set /p selfvpsProbe="});
+            QVERIFY(process->waitForStarted(1000));
+        }
+        QSet<QString> steps; int callbacks = 0; bool success = false;
+        new AsyncTunnelStop(this, {}, &tcp, iface, "fixture-hybrid", true, steps,
+            [&](bool ok, const QString &) { ++callbacks; success = ok; }, 5000, {&udp});
+        QTRY_COMPARE(callbacks, 1); QVERIFY(success);
+        QCOMPARE(tcp.state(), QProcess::NotRunning); QCOMPARE(udp.state(), QProcess::NotRunning);
+        QVERIFY(service.calls.contains("deleteTun")); QVERIFY(service.calls.contains("xrayStop"));
+    }
     void processObserverReportsUnexpectedCleanExitAndFailedStartOnce() {
         QTemporaryDir dir;
         QRemoteObjectHost host(QUrl("local:" + dir.path() + "/observer"));

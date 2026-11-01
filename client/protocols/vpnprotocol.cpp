@@ -12,6 +12,8 @@
     #include "xrayprotocol.h"
     #include "hysteria2protocol.h"
     #include "anytlsprotocol.h"
+    #include "naiveproxyprotocol.h"
+    #include "mieruprotocol.h"
 #endif
 
 
@@ -179,6 +181,8 @@ VpnProtocol *VpnProtocol::factory(DockerContainer container, const QJsonObject &
     case DockerContainer::SSXray: return new XrayProtocol(configuration);
     case DockerContainer::Hysteria2: return new Hysteria2Protocol(configuration);
     case DockerContainer::AnyTls: return new AnyTlsProtocol(configuration);
+    case DockerContainer::NaiveProxy: return new NaiveProxyProtocol(configuration);
+    case DockerContainer::Mieru: return new MieruProtocol(configuration);
 #endif
     default: return nullptr;
     }

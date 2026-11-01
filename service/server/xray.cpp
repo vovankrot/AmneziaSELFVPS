@@ -1,5 +1,7 @@
 #include "xray.h"
 #include "core/networkUtilities.h"
+#include "core/naiveProxyConfig.h"
+#include <QJsonDocument>
 
 #include <QDebug>
 #include <QElapsedTimer>
@@ -37,6 +39,8 @@ bool Xray::startXray(const QString &cfg)
     stopXray();
 
     refreshDefaultInterface();
+    m_loopbackRouter.store(NaiveProxyConfig::isLoopbackRouter(
+        QJsonDocument::fromJson(cfg.toUtf8()).object()), std::memory_order_relaxed);
 
     try {
         if (auto err = amnezia_xray_setsockcallback(ctxSockCallback, this); err != nullptr) {
@@ -96,7 +100,7 @@ bool Xray::stopXray()
         amnezia_xray_free(err);
         return false;
     }
-
+    m_loopbackRouter.store(false, std::memory_order_relaxed);
     return true;
 }
 
@@ -109,6 +113,9 @@ void Xray::logHandler(char* str)
 
 void Xray::sockCallback(uintptr_t fd)
 {
+    // A verified loopback-only router must reach its local SOCKS peer. Binding
+    // that connection to a physical NIC fails with WSAEADDRNOTAVAIL (10049).
+    if (m_loopbackRouter.load(std::memory_order_relaxed)) return;
 #ifdef Q_OS_MAC
     int idx = m_defaultIfaceIdx.load(std::memory_order_relaxed);
     if (idx > 0) {

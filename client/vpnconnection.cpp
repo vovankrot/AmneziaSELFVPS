@@ -721,7 +721,8 @@ void VpnConnection::appendKillSwitchConfig()
     m_vpnConfiguration.insert(config_key::killSwitchOption, QVariant(m_settings->isKillSwitchEnabled()).toString());
     if (m_settings->isKillSwitchEnabled() && m_settings->isAppsSplitTunnelingEnabled()
         && !m_settings->getVpnApps(Settings::VpnAllExceptApps).isEmpty()
-        && (m_container == DockerContainer::Hysteria2 || m_container == DockerContainer::AnyTls)) {
+        && (m_container == DockerContainer::Hysteria2 || m_container == DockerContainer::AnyTls
+            || m_container == DockerContainer::NaiveProxy || m_container == DockerContainer::Mieru)) {
         emit siteSplitTunnelingWarning(tr("При исключениях приложений строгий Kill Switch этого протокола отключён. Исключённые приложения могут использовать обычное подключение."));
     }
     m_vpnConfiguration.insert(config_key::allowedDnsServers, QVariant(m_settings->allowedDnsServers()).toJsonValue());

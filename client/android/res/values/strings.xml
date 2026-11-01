@@ -27,6 +27,6 @@
     <string name="tvNoFileBrowser">Please install a file management utility to browse files</string>
 
     <string name="batteryOptimizationDialogTitle">Background restrictions</string>
-    <string name="batteryOptimizationDialogMessage">Your phone\'s battery saver can freeze AmneziaVPN in the background and break the connection or leave the app showing a black screen when you return to it. Allow AmneziaVPN to run without restrictions to avoid this.</string>
+    <string name="batteryOptimizationDialogMessage">Allow AmneziaVPN to run in the background so the connection can stay active with the screen off. On Xiaomi, Redmi and POCO, also choose No restrictions in the app battery settings. These are separate from Android battery optimization. You can skip this step and connect.</string>
     <string name="openBatterySettings">Open settings</string>
 </resources>

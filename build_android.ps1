@@ -318,7 +318,9 @@ try {
         throw "Android deployment settings not found: $deploymentSettings"
     }
 
-    $deployQtArgs = @('--input', $deploymentSettings, '--output', $androidBuildOutputDir)
+    # Stage Qt/assets only; Gradle runs below after restoring the pinned JDK properties.
+    $deployQtArgs = @('--input', $deploymentSettings, '--output', $androidBuildOutputDir,
+        '--no-build', '--jdk', $ResolvedJavaHome)
     if ($AndroidBuildType -eq 'Release') { $deployQtArgs += '--release' }
     if ($AndroidBuildPlatform) { $deployQtArgs += @('--android-platform', $AndroidBuildPlatform) }
 

@@ -27,6 +27,6 @@
     <string name="tvNoFileBrowser">Пожалуйста, установите приложение для просмотра файлов</string>
 
     <string name="batteryOptimizationDialogTitle">Ограничения в фоне</string>
-    <string name="batteryOptimizationDialogMessage">Экономия батареи на вашем телефоне может замораживать AmneziaVPN в фоне — это рвёт соединение или оставляет чёрный экран при возврате в приложение. Разрешите AmneziaVPN работать без ограничений, чтобы этого не было.</string>
+    <string name="batteryOptimizationDialogMessage">Разрешите AmneziaVPN работать в фоне, чтобы соединение сохранялось при выключенном экране. На Xiaomi, Redmi и POCO дополнительно выберите «Без ограничений» в настройках батареи приложения: это отдельная настройка от оптимизации Android. Этот шаг можно пропустить и подключиться.</string>
     <string name="openBatterySettings">Открыть настройки</string>
 </resources>

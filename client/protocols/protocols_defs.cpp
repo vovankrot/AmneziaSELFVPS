@@ -76,6 +76,8 @@ QMap<amnezia::Proto, QString> ProtocolProps::protocolHumanNames()
              { Proto::SSXray, "Shadowsocks"},
              { Proto::Hysteria2, "Hysteria 2" },
              { Proto::AnyTls, "AnyTLS" },
+             { Proto::NaiveProxy, "NaïveProxy" },
+             { Proto::Mieru, "Mieru" },
 
 
              { Proto::TorWebSite, "Website in Tor network" },
@@ -104,6 +106,8 @@ amnezia::ServiceType ProtocolProps::protocolService(Proto p)
     case Proto::SSXray: return ServiceType::Vpn;
     case Proto::Hysteria2: return ServiceType::Vpn;
     case Proto::AnyTls: return ServiceType::Vpn;
+    case Proto::NaiveProxy: return ServiceType::Vpn;
+    case Proto::Mieru: return ServiceType::Vpn;
 
     case Proto::TorWebSite: return ServiceType::Other;
     case Proto::Dns: return ServiceType::Other;
@@ -130,6 +134,7 @@ int ProtocolProps::getPortForInstall(Proto p)
     // carries traffic and one that connects and then sits silent. by vovankrot
     case Xray:
     case Hysteria2:
+    case Mieru:
         return QRandomGenerator::global()->bounded(protocols::minObfuscatedPort, protocols::maxObfuscatedPort);
     default:
         return defaultPort(p);
@@ -149,6 +154,8 @@ int ProtocolProps::defaultPort(Proto p)
     case Proto::SSXray: return QString(protocols::shadowsocks::defaultPort).toInt();
     case Proto::Hysteria2: return QString(protocols::hysteria2::defaultPort).toInt();
     case Proto::AnyTls: return QString(protocols::anytls::defaultPort).toInt();
+    case Proto::NaiveProxy: return 8443;
+    case Proto::Mieru: return 43881;
     case Proto::Ikev2: return -1;
     case Proto::L2tp: return -1;
 
@@ -175,6 +182,8 @@ bool ProtocolProps::defaultPortChangeable(Proto p)
     case Proto::SSXray: return true;
     case Proto::Hysteria2: return true;
     case Proto::AnyTls: return true;
+    case Proto::NaiveProxy: return true;
+    case Proto::Mieru: return true;
 
     case Proto::TorWebSite: return false;
     case Proto::Dns: return false;
@@ -199,6 +208,8 @@ TransportProto ProtocolProps::defaultTransportProto(Proto p)
     case Proto::SSXray: return TransportProto::Tcp;
     case Proto::Hysteria2: return TransportProto::Udp;
     case Proto::AnyTls: return TransportProto::Tcp;
+    case Proto::NaiveProxy: return TransportProto::Tcp;
+    case Proto::Mieru: return TransportProto::Tcp;
 
     // non-vpn
     case Proto::TorWebSite: return TransportProto::Tcp;
@@ -229,6 +240,8 @@ bool ProtocolProps::defaultTransportProtoChangeable(Proto p)
     case Proto::SSXray: return false;
     case Proto::Hysteria2: return false;
     case Proto::AnyTls: return false;
+    case Proto::NaiveProxy: return false;
+    case Proto::Mieru: return true;
 
     // non-vpn
     case Proto::TorWebSite: return false;

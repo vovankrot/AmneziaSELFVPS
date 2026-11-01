@@ -16,6 +16,8 @@ QString amnezia::scriptFolder(amnezia::DockerContainer container)
     case DockerContainer::SSXray: return QLatin1String("ssxray");
     case DockerContainer::Hysteria2: return QLatin1String("hysteria2");
     case DockerContainer::AnyTls: return QLatin1String("anytls");
+    case DockerContainer::NaiveProxy: return QLatin1String("naiveproxy");
+    case DockerContainer::Mieru: return QLatin1String("mieru");
 
     case DockerContainer::TorWebSite: return QLatin1String("website_tor");
     case DockerContainer::Dns: return QLatin1String("dns");

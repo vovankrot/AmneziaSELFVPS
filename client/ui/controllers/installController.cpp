@@ -1,4 +1,5 @@
 #include "installController.h"
+#include "core/naiveProxyConfig.h"
 
 #include <QDesktopServices>
 #include <QCoreApplication>
@@ -34,7 +35,7 @@
 namespace
 {
     Logger logger("InstallController");
-    constexpr auto Hysteria2TargetVersion = "v2.12.2";
+    constexpr auto Hysteria2TargetVersion = "v2.13.0";
 
     QString hysteriaVersionFromOutput(const QString &output)
     {
@@ -195,7 +196,7 @@ void InstallController::setShouldUseAnyTlsVariant(bool shouldUseAnyTlsVariant)
     emit shouldUseAnyTlsVariantChanged();
 }
 
-void InstallController::install(DockerContainer container, int port, TransportProto transportProto, bool useAnyTlsVariant)
+void InstallController::install(DockerContainer container, int port, TransportProto transportProto, bool useAnyTlsVariant, const QString &naiveDomain)
 {
     setShouldUseAnyTlsVariant(false);
 
@@ -217,6 +218,7 @@ void InstallController::install(DockerContainer container, int port, TransportPr
     case DockerContainer::XrayReality:
     case DockerContainer::SSXray:
     case DockerContainer::AnyTls:
+    case DockerContainer::Mieru:
     case DockerContainer::Hysteria2:
     case DockerContainer::Awg2:
     case DockerContainer::WireGuard:
@@ -234,6 +236,13 @@ void InstallController::install(DockerContainer container, int port, TransportPr
         break;
     }
 
+    if (container == DockerContainer::NaiveProxy && (port < 1 || port > 65535 || port == 80
+        || (!naiveDomain.isEmpty() && !NaiveProxyConfig::validDomain(naiveDomain) && !NaiveProxyConfig::publicIPv4(naiveDomain))
+        || !m_containersModel->isInstalled(DockerContainer::Hysteria2))) {
+        emit installLogMessage(tr("Для гибрида нужна установленная Hysteria2. TCP-порт 80 занят выпуском сертификата; домен можно оставить пустым для сертификата на IP."));
+        emit installationErrorOccurred(ErrorCode::InternalError);
+        return;
+    }
     QJsonObject config;
     auto mainProto = ContainerProps::defaultProtocol(container);
     for (auto protocol : ContainerProps::protocolsForContainer(container)) {
@@ -241,6 +250,7 @@ void InstallController::install(DockerContainer container, int port, TransportPr
 
         if (protocol == mainProto) {
             containerConfig.insert(config_key::port, QString::number(port));
+            if (container == DockerContainer::NaiveProxy) containerConfig.insert(config_key::site, naiveDomain.toLower());
             containerConfig.insert(config_key::transport_proto, ProtocolProps::transportProtoToString(transportProto, protocol));
             containerConfig.insert(config_key::subnet_address, protocols::wireguard::defaultSubnetAddress);
 
@@ -737,6 +747,37 @@ ErrorCode InstallController::getAlreadyInstalledContainers(const ServerCredentia
                     containerConfig.insert(config_key::port, port);
                     containerConfig.insert(config_key::transport_proto, transportProto);
 
+                    if (protocol == Proto::Mieru) {
+                        const auto bytes = serverController->getTextFileFromContainer(container, credentials,
+                            "/opt/amnezia/mieru/port", errorCode).trimmed();
+                        bool valid = false; const int serverPort = bytes.toInt(&valid);
+                        if (errorCode != ErrorCode::NoError || !valid || serverPort < 1025 || serverPort > 65535) {
+                            skipBrokenContainer = true; break;
+                        }
+                        containerConfig.insert(config_key::port, QString::number(serverPort));
+                        const auto existing = m_containersModel->getContainerConfig(container).value(config_key::mieru).toObject();
+                        containerConfig.insert(config_key::transport_proto, existing.value(config_key::transport_proto).toString("tcp"));
+                    }
+                    if (protocol == Proto::NaiveProxy) {
+                        const QString domain = serverController->getTextFileFromContainer(container, credentials,
+                            "/opt/amnezia/naiveproxy/domain", errorCode).trimmed();
+                        if (errorCode != ErrorCode::NoError || (!NaiveProxyConfig::validDomain(domain) && !NaiveProxyConfig::publicIPv4(domain))) {
+                            emit installLogMessage(tr("NaïveProxy domain could not be read; container requires repair."));
+                            skipBrokenContainer = true;
+                            break;
+                        }
+                        containerConfig.insert(config_key::site, domain);
+                        const QString proxyPort = serverController->getTextFileFromContainer(container, credentials,
+                            "/opt/amnezia/naiveproxy/port", errorCode).trimmed();
+                        bool validPort = false; const auto number = proxyPort.toInt(&validPort);
+                        if (errorCode != ErrorCode::NoError || !validPort || number < 1 || number > 65535 || number == 80) {
+                            skipBrokenContainer = true; break;
+                        }
+                        // docker ps also lists the ACME mapping on 80. Use the
+                        // actual proxy port rather than that first mapping.
+                        containerConfig.insert(config_key::port, proxyPort);
+                    }
+
                     if (protocol == Proto::Awg) {
                         QString configPath = amnezia::protocols::awg::serverConfigPath;
                         if (container == DockerContainer::Awg) {
@@ -1136,7 +1177,7 @@ void InstallController::updateHysteria2()
         }
         emit hysteria2VersionStateChanged();
         emit hysteria2UpdateFinished(result.first, result.first
-            ? tr("Hysteria updated to 2.12.2 on the VPS. Existing connections and clients are preserved.")
+            ? tr("Hysteria updated to 2.13.0 on the VPS. Existing connections and clients are preserved.")
             : tr("Hysteria update failed. Check the installation log for rollback status."));
     });
     const QPointer<InstallController> self(this);

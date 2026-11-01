@@ -39,7 +39,7 @@ public slots:
     // useAnyTlsVariant: when true and `container == Xray`, the install is
     // transparently routed to the AnyTLS container. This is the UX-level
     // "AnyTLS is a XRay variant" toggle wired from PageSetupWizardProtocolSettings.
-    void install(DockerContainer container, int port, TransportProto transportProto, bool useAnyTlsVariant = false);
+    void install(DockerContainer container, int port, TransportProto transportProto, bool useAnyTlsVariant = false, const QString &naiveDomain = QString());
     void setProcessedServerCredentials(const QString &hostName, const QString &userName, const QString &secretData);
     void setShouldCreateServer(bool shouldCreateServer);
     void setShouldUseAnyTlsVariant(bool shouldUseAnyTlsVariant);

@@ -36,6 +36,8 @@ public:
     static QString tun2socksPath();
     static QString hysteriaPath();
     static QString anytlsPath();
+    static QString naiveproxyPath();
+    static QString mieruPath();
 
     // Returns the Windows system proxy server string (e.g. "127.0.0.1:10801")
     // when ProxyEnable=1 in HKCU Internet Settings, otherwise an empty string.

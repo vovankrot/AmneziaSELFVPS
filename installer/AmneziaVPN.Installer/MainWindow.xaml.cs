@@ -521,7 +521,7 @@ public partial class MainWindow : Window
         InstallerServiceState.Wait(WireGuardServiceName,1,10000,true);
         TryRun("sc.exe", $"delete {WireGuardServiceName}");
         foreach (string helper in new[] { ServiceExeName,"wireguard.exe","tun2socks.exe",
-            "hysteria.exe","anytls-client.exe","ck-client.exe","ss-local.exe" })
+            "hysteria.exe","anytls-client.exe","naive.exe","mieru.exe","ck-client.exe","ss-local.exe" })
             StopInstalledProcess(helper);
         WaitForFilesUnlocked();
     }

@@ -119,6 +119,8 @@ namespace amnezia
         constexpr char ssxray[] = "ssxray";
         constexpr char hysteria2[] = "hysteria2";
         constexpr char anytls[] = "anytls";
+        constexpr char naiveproxy[] = "naiveproxy";
+        constexpr char mieru[] = "mieru";
         constexpr char socks5proxy[] = "socks5proxy";
 
         constexpr char configVersion[] = "config_version";
@@ -260,6 +262,22 @@ namespace amnezia
             constexpr char defaultLocalProxyPort[] = "10809";
             constexpr char defaultLocalAddr[] = "10.34.0.2";
             constexpr char defaultMasqueradeHost[] = "www.bing.com";
+        }
+
+        namespace mieru
+        {
+            constexpr char passwordPath[] = "/opt/amnezia/mieru/password.key";
+            constexpr char defaultPort[] = "43881";
+            constexpr char defaultLocalAddr[] = "10.37.0.2";
+        }
+
+        namespace naiveproxy
+        {
+            constexpr char passwordPath[] = "/opt/amnezia/naiveproxy/password.key";
+            constexpr char defaultPort[] = "8443";
+            constexpr char defaultLocalProxyPort[] = "10811";
+            constexpr char defaultLocalAddr[] = "10.36.0.2";
+            constexpr char defaultDomain[] = "";
         }
 
         namespace anytls
@@ -412,7 +430,9 @@ namespace amnezia
             TorWebSite,
             Dns,
             Sftp,
-            Socks5Proxy
+            Socks5Proxy,
+            NaiveProxy,
+            Mieru
         };
         Q_ENUM_NS(Proto)
 

@@ -65,7 +65,7 @@ import org.amnezia.vpn.util.Log
 import org.amnezia.vpn.util.Prefs
 import org.json.JSONException
 import org.json.JSONObject
-import org.qtproject.qt.android.bindings.QtActivity
+import org.qtproject.qt.android.QtRestoringActivity
 
 private const val TAG = "AmneziaActivity"
 const val ACTIVITY_MESSENGER_NAME = "Activity"
@@ -74,13 +74,14 @@ private const val CHECK_VPN_PERMISSION_ACTION_CODE = 1
 private const val CREATE_FILE_ACTION_CODE = 2
 private const val OPEN_FILE_ACTION_CODE = 3
 private const val CHECK_NOTIFICATION_PERMISSION_ACTION_CODE = 4
+private const val CHECK_BATTERY_OPTIMIZATION_ACTION_CODE = 5
 
 private const val PREFS_NOTIFICATION_PERMISSION_ASKED = "NOTIFICATION_PERMISSION_ASKED"
-private const val PREFS_BATTERY_OPTIMIZATION_ASKED = "BATTERY_OPTIMIZATION_ASKED"
+private const val PREFS_BATTERY_OPTIMIZATION_ASKED = "BATTERY_OPTIMIZATION_ASKED_V2"
 private const val OPEN_FILE_AFTER_RESUME_DELAY_MS = 400L
 private const val KEY_PENDING_OPEN_FILE_URI = "pending_open_file_uri"
 
-class AmneziaActivity : QtActivity() {
+class AmneziaActivity : QtRestoringActivity() {
 
     private lateinit var mainScope: CoroutineScope
     private val qtInitialized = CompletableDeferred<Unit>()
@@ -111,13 +112,23 @@ class AmneziaActivity : QtActivity() {
                         msg.data?.getStatus()?.let { (state) ->
                             Log.d(TAG, "Handle protocol state: $state")
                             QtAndroidController.onVpnStateChanged(state.ordinal)
+                            if (state == org.amnezia.vpn.protocol.ProtocolState.DISCONNECTED) {
+                                doUnbindService()
+                            }
                         }
                     }
 
                     ServiceEvent.STATUS -> {
-                        if (isWaitingStatus) {
-                            isWaitingStatus = false
-                            msg.data?.getStatus()?.let { QtAndroidController.onStatus(it) }
+                        msg.data?.getStatus()?.let { status ->
+                            if (isWaitingStatus) {
+                                isWaitingStatus = false
+                                QtAndroidController.onStatus(status)
+                            } else {
+                                QtAndroidController.onVpnStateChanged(status.state.ordinal)
+                            }
+                            if (status.state == org.amnezia.vpn.protocol.ProtocolState.DISCONNECTED) {
+                                doUnbindService()
+                            }
                         }
                     }
 
@@ -157,9 +168,8 @@ class AmneziaActivity : QtActivity() {
                     replyTo = activityMessenger
                 )
                 isServiceConnected = true
-                if (isWaitingStatus) {
-                    vpnServiceMessenger.send(Action.REQUEST_STATUS, replyTo = activityMessenger)
-                }
+                // The protocol may have connected before this client registered.
+                vpnServiceMessenger.send(Action.REQUEST_STATUS, replyTo = activityMessenger)
             }
 
             override fun onServiceDisconnected(name: ComponentName?) {
@@ -207,67 +217,92 @@ class AmneziaActivity : QtActivity() {
         registerBroadcastReceivers()
         intent?.let(::processIntent)
         runBlocking { vpnProto = proto.await() }
-        checkBatteryOptimization()
     }
 
-    // Confirmed on-device: aggressive per-app battery/background restrictions (MIUI's
-    // "Battery saver" -> "No restrictions" toggle in this case) can freeze the app in
-    // the background hard enough that the connection drops and the UI comes back as a
-    // black screen that only a full restart clears -- independent of whether the app
-    // already holds the standard Doze/App-Standby exemption. Ask once, up front, so
-    // the user does not have to hunt this down themselves after the fact. by vovankrot
-    private fun checkBatteryOptimization() {
-        val powerManager = getSystemService(POWER_SERVICE) as? PowerManager ?: return
-        if (powerManager.isIgnoringBatteryOptimizations(packageName)) return
-        if (Prefs.load<Boolean>(PREFS_BATTERY_OPTIMIZATION_ASKED)) return
+    private fun checkBatteryOptimization(onChecked: () -> Unit) {
+        val powerManager = getSystemService(POWER_SERVICE) as? PowerManager
+        if (powerManager == null ||
+            (powerManager.isIgnoringBatteryOptimizations(packageName) && !isXiaomiDevice()) ||
+            Prefs.load<Boolean>(PREFS_BATTERY_OPTIMIZATION_ASKED)) {
+            onChecked()
+            return
+        }
 
         AlertDialog.Builder(this)
             .setTitle(R.string.batteryOptimizationDialogTitle)
             .setMessage(R.string.batteryOptimizationDialogMessage)
             .setNegativeButton(R.string.cancel) { _, _ ->
                 Prefs.save(PREFS_BATTERY_OPTIMIZATION_ASKED, true)
+                onChecked()
             }
             .setPositiveButton(R.string.openBatterySettings) { _, _ ->
                 Prefs.save(PREFS_BATTERY_OPTIMIZATION_ASKED, true)
-                openBatteryOptimizationSettings()
+                openBatteryOptimizationSettings(onChecked)
             }
+            .setOnCancelListener { onChecked() }
             .show()
     }
 
-    private fun openBatteryOptimizationSettings() {
-        // MIUI's own per-app "Battery saver" screen is a separate thing from the
-        // standard AOSP Doze exemption -- a MIUI phone can already be exempt from
-        // stock battery optimization and still get frozen in the background by this
-        // MIUI-specific setting, which is exactly what happened here. The activity
-        // below is undocumented and has moved across MIUI versions before, so it is
-        // wrapped and falls back to the standard system dialog (still useful on
-        // non-MIUI phones, and on MIUI versions where the specific screen changed).
-        // by vovankrot
-        if (Build.MANUFACTURER.equals("Xiaomi", ignoreCase = true)) {
+    private fun openBatteryOptimizationSettings(onChecked: () -> Unit) {
+        // OEM background settings do not grant the Android Doze exemption.
+        // Request the standard exemption first and keep refusal non-blocking.
+        val powerManager = getSystemService(POWER_SERVICE) as? PowerManager
+        if (powerManager?.isIgnoringBatteryOptimizations(packageName) == true) {
+            openOemBatterySettings(onChecked)
+            return
+        }
+        val intents = listOf(
+            Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")),
+            Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS),
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))
+        )
+        for (intent in intents) {
             try {
-                startActivity(Intent().apply {
-                    component = ComponentName(
-                        "com.miui.powerkeeper",
-                        "com.miui.powerkeeper.ui.HiddenAppsConfigActivity"
-                    )
-                    putExtra("package_name", packageName)
-                    putExtra("package_label", "AmneziaVPN")
-                })
+                startActivityForResult(intent, CHECK_BATTERY_OPTIMIZATION_ACTION_CODE,
+                    ActivityResultHandler(onAny = {
+                        if (isXiaomiDevice() && powerManager?.isIgnoringBatteryOptimizations(packageName) == true) {
+                            openOemBatterySettings(onChecked)
+                        } else onChecked()
+                    }))
                 return
-            } catch (e: Exception) {
-                Log.w(TAG, "openBatteryOptimizationSettings: MIUI-specific screen unavailable: $e")
+            } catch (e: ActivityNotFoundException) {
+                actionResultHandlers.remove(CHECK_BATTERY_OPTIMIZATION_ACTION_CODE)
+                Log.w(TAG, "Battery settings unavailable: $e")
+            } catch (e: SecurityException) {
+                actionResultHandlers.remove(CHECK_BATTERY_OPTIMIZATION_ACTION_CODE)
+                Log.w(TAG, "Battery settings denied: $e")
             }
         }
+        onChecked()
+    }
 
-        try {
-            startActivity(Intent(
-                Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
-                Uri.parse("package:$packageName")
-            ))
-        } catch (e: Exception) {
-            Log.w(TAG, "openBatteryOptimizationSettings: falling back to app details: $e")
-            startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+    private fun isXiaomiDevice(): Boolean = Build.MANUFACTURER.equals("Xiaomi", ignoreCase = true) ||
+        Build.BRAND.equals("Redmi", ignoreCase = true) || Build.BRAND.equals("POCO", ignoreCase = true)
+
+    private fun openOemBatterySettings(onChecked: () -> Unit) {
+        val intents = mutableListOf<Intent>()
+        if (isXiaomiDevice()) {
+            intents += Intent().apply {
+                component = ComponentName("com.miui.powerkeeper", "com.miui.powerkeeper.ui.HiddenAppsConfigActivity")
+                putExtra("package_name", packageName)
+                putExtra("package_label", "AmneziaVPN")
+            }
         }
+        intents += Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))
+        for (intent in intents) {
+            try {
+                startActivityForResult(intent, CHECK_BATTERY_OPTIMIZATION_ACTION_CODE,
+                    ActivityResultHandler(onAny = { onChecked() }))
+                return
+            } catch (e: ActivityNotFoundException) {
+                actionResultHandlers.remove(CHECK_BATTERY_OPTIMIZATION_ACTION_CODE)
+                Log.w(TAG, "OEM battery settings unavailable: $e")
+            } catch (e: SecurityException) {
+                actionResultHandlers.remove(CHECK_BATTERY_OPTIMIZATION_ACTION_CODE)
+                Log.w(TAG, "OEM battery settings denied: $e")
+            }
+        }
+        onChecked()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -555,6 +590,7 @@ class AmneziaActivity : QtActivity() {
         // Cancel all pending operations when activity is destroyed
         resumeHandler.removeCallbacksAndMessages(null)
         Log.d(TAG, "Destroy Amnezia activity")
+        doUnbindService()
         unregisterBroadcastReceiver(notificationStateReceiver)
         notificationStateReceiver = null
         mainScope.cancel()
@@ -564,13 +600,12 @@ class AmneziaActivity : QtActivity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         Log.d(TAG, "Process activity result, code: ${actionCodeToString(requestCode)}, " +
                 "resultCode: $resultCode, data: $data")
-        actionResultHandlers[requestCode]?.let { handler ->
+        actionResultHandlers.remove(requestCode)?.let { handler ->
             when (resultCode) {
                 RESULT_OK -> handler.onSuccess(data)
                 else -> handler.onFail(data)
             }
             handler.onAny(data)
-            actionResultHandlers.remove(requestCode)
         } ?: super.onActivityResult(requestCode, resultCode, data)
     }
 
@@ -582,13 +617,12 @@ class AmneziaActivity : QtActivity() {
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         Log.d(TAG, "Process permission result, code: ${actionCodeToString(requestCode)}, " +
                 "permissions: ${permissions.contentToString()}, results: ${grantResults.contentToString()}")
-        permissionRequestHandlers[requestCode]?.let { handler ->
+        permissionRequestHandlers.remove(requestCode)?.let { handler ->
             if (grantResults.isNotEmpty()) {
                 if (grantResults[0] == PackageManager.PERMISSION_GRANTED) handler.onSuccess()
                 else handler.onFail()
             }
             handler.onAny()
-            permissionRequestHandlers.remove(requestCode)
         } ?: super.onRequestPermissionsResult(requestCode, permissions, grantResults)
     }
 
@@ -602,12 +636,12 @@ class AmneziaActivity : QtActivity() {
      */
     @MainThread
     private fun doBindService() {
+        if (isInBoundState) return
         Log.d(TAG, "Bind service")
         vpnProto?.let { proto ->
             Intent(this, proto.serviceClass).also {
-                bindService(it, serviceConnection, BIND_ABOVE_CLIENT and BIND_AUTO_CREATE)
+                isInBoundState = bindService(it, serviceConnection, BIND_ABOVE_CLIENT or BIND_AUTO_CREATE)
             }
-            isInBoundState = true
         }
     }
 
@@ -695,6 +729,7 @@ class AmneziaActivity : QtActivity() {
                     )
                 )
             }
+            .setOnCancelListener { onChecked() }
             .show()
     }
 
@@ -705,7 +740,8 @@ class AmneziaActivity : QtActivity() {
             if (isServiceConnected) {
                 if (proto.serviceClass == vpnProto?.serviceClass) {
                     vpnProto = proto
-                    connectToVpn(vpnConfig)
+                    // stopSelf() may have cleared the started state while still bound.
+                    startVpnService(vpnConfig, proto)
                     return
                 }
                 doUnbindService()
@@ -726,15 +762,6 @@ class AmneziaActivity : QtActivity() {
     } catch (e: IllegalArgumentException) {
         Log.e(TAG, "Protocol not found: ${e.message}")
         null
-    }
-
-    private fun connectToVpn(vpnConfig: String) {
-        Log.d(TAG, "Connect to VPN")
-        vpnServiceMessenger.send {
-            Action.CONNECT.packToMessage {
-                putString(MSG_VPN_CONFIG, vpnConfig)
-            }
-        }
     }
 
     private fun startVpnService(vpnConfig: String, proto: VpnProto) {
@@ -772,7 +799,9 @@ class AmneziaActivity : QtActivity() {
         mainScope.launch {
             checkVpnPermission {
                 checkNotificationPermission {
-                    startVpn(vpnConfig)
+                    checkBatteryOptimization {
+                        startVpn(vpnConfig)
+                    }
                 }
             }
         }
@@ -1080,6 +1109,18 @@ class AmneziaActivity : QtActivity() {
 
     @Suppress("unused")
     fun requestNotificationPermission() {
+        mainScope.launch { requestNotificationPermissionOnMain() }
+    }
+
+    private fun requestNotificationPermissionOnMain() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || isNotificationPermissionGranted()) {
+            mainScope.launch {
+                qtInitialized.await()
+                QtAndroidController.onNotificationStateChanged()
+            }
+            return
+        }
+        if (permissionRequestHandlers.containsKey(CHECK_NOTIFICATION_PERMISSION_ACTION_CODE)) return
         val shouldShowPreRequest = shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)
         requestPermission(
             Manifest.permission.POST_NOTIFICATIONS,

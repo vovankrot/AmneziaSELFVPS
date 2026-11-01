@@ -76,6 +76,8 @@ QVector<amnezia::Proto> ContainerProps::protocolsForContainer(amnezia::DockerCon
     case DockerContainer::Hysteria2: return { Proto::Hysteria2 };
 
     case DockerContainer::AnyTls: return { Proto::AnyTls };
+    case DockerContainer::NaiveProxy: return { Proto::NaiveProxy };
+    case DockerContainer::Mieru: return { Proto::Mieru };
 
     case DockerContainer::Dns: return { Proto::Dns };
 
@@ -120,6 +122,8 @@ QMap<DockerContainer, QString> ContainerProps::containerHumanNames()
              { DockerContainer::SSXray, "Shadowsocks (XRay)"},
              { DockerContainer::Hysteria2, "Hysteria 2"},
              { DockerContainer::AnyTls, "AnyTLS"},
+             { DockerContainer::NaiveProxy, "NaïveProxy + Hysteria2"},
+             { DockerContainer::Mieru, "Mieru"},
              { DockerContainer::XrayReality, "XRay (REALITY)" },
 
              { DockerContainer::TorWebSite, QObject::tr("Website in Tor network") },
@@ -130,7 +134,7 @@ QMap<DockerContainer, QString> ContainerProps::containerHumanNames()
 
 QMap<DockerContainer, QString> ContainerProps::containerDescriptions()
 {
-    return { { DockerContainer::OpenVpn,
+    return { { DockerContainer::Mieru, QObject::tr("Mieru: единый зашифрованный канал для TCP и UDP без домена и TLS-сертификата. Транспорт до VPS — TCP, UDP или TCP + UDP со случайным выбором для нового соединения. Перед подключением проверяются оба типа трафика; исключения приложений используют существующий механизм.") }, { DockerContainer::NaiveProxy, QObject::tr("Гибрид: TCP и DNS через NaïveProxy, UDP через Hysteria2 на том же VPS. Домен необязателен: сертификат можно выпустить на IP. TCP 80 нужен для автоматического продления.") }, { DockerContainer::OpenVpn,
                QObject::tr("OpenVPN is the most popular VPN protocol, with flexible configuration options. It uses its "
                            "own security protocol with SSL/TLS for key exchange.") },
              { DockerContainer::ShadowSocks,
@@ -178,7 +182,7 @@ QMap<DockerContainer, QString> ContainerProps::containerDescriptions()
 
 QMap<DockerContainer, QString> ContainerProps::containerDetailedDescriptions()
 {
-    return {
+    return { { DockerContainer::Mieru, QObject::tr("Mieru: единый зашифрованный канал для TCP и UDP без домена и TLS-сертификата. Транспорт до VPS — TCP, UDP или TCP + UDP со случайным выбором для нового соединения. Перед подключением проверяются оба типа трафика; исключения приложений используют существующий механизм.") }, { DockerContainer::NaiveProxy, QObject::tr("Единое подключение NaïveProxy + Hysteria2 для Windows x64 и VPS Linux x64. Установите Hysteria2 на этот VPS до настройки гибрида. NaïveProxy использует отдельный TCP-порт (по умолчанию 8443), а доверенный сертификат на IP или домен выпускается и продлевается через свободный TCP 80. REALITY на 443 можно сохранить. Оба канала проверяются до включения TUN; ошибка UDP останавливает всё подключение. DNS идёт по TCP на 1.1.1.1 внутри NaïveProxy. Раздельная маршрутизация сайтов недоступна.") },
         { DockerContainer::OpenVpn,
           QObject::tr("OpenVPN is one of the most popular and reliable VPN protocols. "
                       "It uses SSL/TLS encryption, supports a wide variety of devices and operating systems, "
@@ -325,6 +329,8 @@ Proto ContainerProps::defaultProtocol(DockerContainer c)
     case DockerContainer::SSXray: return Proto::SSXray;
     case DockerContainer::Hysteria2: return Proto::Hysteria2;
     case DockerContainer::AnyTls: return Proto::AnyTls;
+    case DockerContainer::NaiveProxy: return Proto::NaiveProxy;
+    case DockerContainer::Mieru: return Proto::Mieru;
 
     case DockerContainer::TorWebSite: return Proto::TorWebSite;
     case DockerContainer::Dns: return Proto::Dns;
@@ -345,6 +351,14 @@ QString ContainerProps::containerTypeToProtocolString(DockerContainer c)
 
 bool ContainerProps::isSupportedByCurrentPlatform(DockerContainer c)
 {
+    // The bundled native Naive client is currently Windows x64 only.
+    if (c == DockerContainer::NaiveProxy || c == DockerContainer::Mieru) {
+#if defined(Q_OS_WIN) && defined(Q_PROCESSOR_X86_64)
+        return true;
+#else
+        return false;
+#endif
+    }
     // Desktop-hardened: hide 100% DPI-detectable protocols
     // and legacy AWG (less obfuscation than AWG2)
     switch (c) {
@@ -538,6 +552,8 @@ int ContainerProps::installPageOrder(DockerContainer container)
     case DockerContainer::SSXray: return 3;
     case DockerContainer::Hysteria2: return 4;
     case DockerContainer::AnyTls: return 5;
+    case DockerContainer::NaiveProxy: return 9;
+    case DockerContainer::Mieru: return 10;
     case DockerContainer::XrayReality: return 6;
     case DockerContainer::Awg2: return 7;
     case DockerContainer::ShadowSocks: return 8;

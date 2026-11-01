@@ -1,0 +1,11 @@
+{
+  "passed": 5,
+  "checks": [
+    "native Windows SOCKS + authenticated HTTP CONNECT, 1 MiB integrity",
+    "native Windows 4 concurrent streams",
+    "native Windows SOCKS UDP refused",
+    "native Windows bad proxy password refused",
+    "native Windows untrusted TLS proxy refused"
+  ],
+  "scope": "Windows localhost smoke; positive outer TLS/padding validated separately in WSL"
+}

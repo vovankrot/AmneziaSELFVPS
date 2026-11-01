@@ -901,8 +901,8 @@ Already installed containers were found on the server. All installed containers 
     </message>
     <message>
         <location line="+15"/>
-        <source>Hysteria updated to 2.12.2 on the VPS. Existing connections and clients are preserved.</source>
-        <translation>Hysteria updated to 2.12.2 on the VPS. Existing connections and clients are preserved.</translation>
+        <source>Hysteria updated to 2.13.0 on the VPS. Existing connections and clients are preserved.</source>
+        <translation>Hysteria updated to 2.13.0 on the VPS. Existing connections and clients are preserved.</translation>
     </message>
     <message>
         <location line="+1"/>
@@ -1074,6 +1074,14 @@ Already installed containers were found on the server. All installed containers 
         <location line="+2"/>
         <source>Reality DNS recovery failed: %1</source>
         <translation>Reality DNS recovery failed: %1</translation>
+    </message>
+    <message>
+        <source>NaïveProxy requires a valid server domain and TCP port 443.</source>
+        <translation>NaïveProxy requires a valid server domain and TCP port 443.</translation>
+    </message>
+    <message>
+        <source>NaïveProxy domain could not be read; container requires repair.</source>
+        <translation>NaïveProxy domain could not be read; container requires repair.</translation>
     </message>
 </context>
 <context>
@@ -1841,8 +1849,8 @@ If some apps or sites should stay outside the VPN, open split tunneling settings
     </message>
     <message>
         <location line="+3"/>
-        <source>Hysteria %1 is installed. Version 2.12.2 is available; keys and clients will be preserved.</source>
-        <translation>Hysteria %1 is installed. Version 2.12.2 is available; keys and clients will be preserved.</translation>
+        <source>Hysteria %1 is installed. Version 2.13.0 is available; keys and clients will be preserved.</source>
+        <translation>Hysteria %1 is installed. Version 2.13.0 is available; keys and clients will be preserved.</translation>
     </message>
     <message>
         <location line="+2"/>
@@ -6861,6 +6869,14 @@ Features:
         <source>AmneziaWG Legacy is a outdated version of AmneziaWG protocol. To upgrade, install AmneziaWG and recreate users.</source>
         <translation>AmneziaWG Legacy is a outdated version of AmneziaWG protocol. To upgrade, install AmneziaWG and recreate users.</translation>
     </message>
+    <message>
+        <source>NaïveProxy: Chromium HTTPS tunnel for TCP. Requires a domain pointing to this VPS and free TCP port 443. DNS uses TCP inside the tunnel; game UDP is unsupported.</source>
+        <translation>NaïveProxy: Chromium HTTPS tunnel for TCP. Requires a domain pointing to this VPS and free TCP port 443. DNS uses TCP inside the tunnel; game UDP is unsupported.</translation>
+    </message>
+    <message>
+        <source>Experimental NaïveProxy for Windows x64 and Linux x64 VPS. Uses a publicly trusted certificate obtained automatically through TLS-ALPN on port 443. The domain must resolve to this server; port 443 must be reachable and unused. TCP and DNS-over-TCP are tunnelled. Other UDP is blocked. Application exclusions use the existing split tunnel; site split tunneling is unavailable.</source>
+        <translation>Experimental NaïveProxy for Windows x64 and Linux x64 VPS. Uses a publicly trusted certificate obtained automatically through TLS-ALPN on port 443. The domain must resolve to this server; port 443 must be reachable and unused. TCP and DNS-over-TCP are tunnelled. Other UDP is blocked. Application exclusions use the existing split tunnel; site split tunneling is unavailable.</translation>
+    </message>
 </context>
 <context>
     <name>RenameServerDrawer</name>
@@ -7261,6 +7277,10 @@ Features:
         <location line="+12"/>
         <source>Package manager is still busy after 30 attempts, giving up.</source>
         <translation>Package manager is still busy after 30 attempts, giving up.</translation>
+    </message>
+    <message>
+        <source>Package manager status could not be determined. Installation stopped.</source>
+        <translation>Package manager status could not be determined. Installation stopped.</translation>
     </message>
 </context>
 <context>

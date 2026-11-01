@@ -10,7 +10,7 @@ server $OPENVPN_SUBNET_IP $OPENVPN_SUBNET_MASK
 ifconfig-pool-persist ipp.txt
 duplicate-cn
 keepalive 10 120
-$OPENVPN_NCP_DISABLE
+${OPENVPN_NCP_DISABLE:+data-ciphers-fallback $OPENVPN_CIPHER}
 cipher $OPENVPN_CIPHER
 data-ciphers $OPENVPN_CIPHER
 auth $OPENVPN_HASH

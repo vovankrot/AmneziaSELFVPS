@@ -1,0 +1,36 @@
+{
+  "version": "v3.39.0",
+  "client_build": {
+    "commit": "bcd14b88d0fb7e7707bb80e5d7f6c33675d26c06",
+    "source_archive_sha256": "3426ba6b793ff2ebabee8c03d64e1158ed7e83eb4171604897aeb60fdcaf1984",
+    "patch": "tools/mieru/patch_local_udp.py",
+    "toolchain": "go1.27.3",
+    "sha256": "3249cfc793eef889d84266abd5bb1bb5679c767fdaece6a86b1f454baf979072"
+  },
+  "source": "https://github.com/enfein/mieru/tree/v3.39.0",
+  "license_url": "https://raw.githubusercontent.com/enfein/mieru/v3.39.0/LICENSE",
+  "license_sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
+  "assets": [
+    {
+      "role": "windows-client",
+      "url": "https://github.com/enfein/mieru/releases/download/v3.39.0/mieru_3.39.0_windows_amd64.zip",
+      "archive_sha256": "e753d403d0e0b684df47441c2e3f648c4d3b2b7075d2035fc7dd1cb2a1d7c35b",
+      "member": "mieru.exe",
+      "sha256": "7e433a91f010f2ed2858541d8b8a393bd6da3dc7db1980d65294c7af3931462e"
+    },
+    {
+      "role": "linux-server",
+      "url": "https://github.com/enfein/mieru/releases/download/v3.39.0/mita_3.39.0_linux_amd64.tar.gz",
+      "archive_sha256": "ea35fdef84bef1378f32b74a2d5a883d508a49dd4e64dba9a3a8363beed5798c",
+      "member": "mita",
+      "sha256": "8418176b9ea6c57783a8776e5a2a4ca07d6c055b833ad33d8ab21727b86a769c"
+    },
+    {
+      "role": "linux-client-test",
+      "url": "https://github.com/enfein/mieru/releases/download/v3.39.0/mieru_3.39.0_linux_amd64.tar.gz",
+      "archive_sha256": "81f549ffd7be2df6958b1051aad10e58884889d92e691c1e43822c42091d1dfe",
+      "member": "mieru",
+      "sha256": "4e2c9ead37c72e79378053b15cec64c151bb77c5c13fadb16a2603a5ff257337"
+    }
+  ]
+}

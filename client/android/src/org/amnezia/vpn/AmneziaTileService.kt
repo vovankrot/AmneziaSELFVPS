@@ -154,12 +154,12 @@ class AmneziaTileService : TileService() {
     }
 
     private fun doBindService() {
+        if (isInBoundState) return
         Log.d(TAG, "Bind service")
         vpnProto?.let { proto ->
             Intent(this, proto.serviceClass).also {
-                bindService(it, serviceConnection, BIND_ABOVE_CLIENT)
+                isInBoundState = bindService(it, serviceConnection, BIND_ABOVE_CLIENT)
             }
-            isInBoundState = true
         }
     }
 
@@ -174,15 +174,11 @@ class AmneziaTileService : TileService() {
     }
 
     private fun startVpn() {
-        if (isServiceConnected) {
-            connectToVpn()
+        if (checkPermission()) {
+            startVpnService()
+            doBindService()
         } else {
-            if (checkPermission()) {
-                startVpnService()
-                doBindService()
-            } else {
-                updateVpnState(DISCONNECTED)
-            }
+            updateVpnState(DISCONNECTED)
         }
     }
 
@@ -211,8 +207,6 @@ class AmneziaTileService : TileService() {
             }
         } ?: Log.e(TAG, "Failed to start vpn service: vpnProto is null")
     }
-
-    private fun connectToVpn() = vpnServiceMessenger.send(Action.CONNECT)
 
     private fun stopVpn() = vpnServiceMessenger.send(Action.DISCONNECT)
 

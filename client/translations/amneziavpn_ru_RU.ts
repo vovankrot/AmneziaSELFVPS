@@ -1204,8 +1204,8 @@ Already installed containers were found on the server. All installed containers 
     </message>
     <message>
         <location line="+20"/>
-        <source>Hysteria updated to 2.12.2 on the VPS. Existing connections and clients are preserved.</source>
-        <translation>Hysteria на VPS обновлена до 2.12.2. Настройки подключений и клиенты сохранены.</translation>
+        <source>Hysteria updated to 2.13.0 on the VPS. Existing connections and clients are preserved.</source>
+        <translation>Hysteria на VPS обновлена до 2.13.0. Настройки подключений и клиенты сохранены.</translation>
     </message>
     <message>
         <location line="+1"/>
@@ -1216,6 +1216,14 @@ Already installed containers were found on the server. All installed containers 
         <location line="-16"/>
         <source>Starting Hysteria update on the VPS...</source>
         <translation>Запуск обновления Hysteria на VPS...</translation>
+    </message>
+    <message>
+        <source>NaïveProxy requires a valid server domain and TCP port 443.</source>
+        <translation>Для NaïveProxy нужны корректный домен сервера и TCP-порт 443.</translation>
+    </message>
+    <message>
+        <source>NaïveProxy domain could not be read; container requires repair.</source>
+        <translation>Не удалось прочитать домен NaïveProxy; требуется восстановить контейнер.</translation>
     </message>
 </context>
 <context>
@@ -2103,8 +2111,8 @@ If some apps or sites should stay outside the VPN, open split tunneling settings
     </message>
     <message>
         <location line="+3"/>
-        <source>Hysteria %1 is installed. Version 2.12.2 is available; keys and clients will be preserved.</source>
-        <translation>Установлена Hysteria %1. Доступна версия 2.12.2; ключи и клиенты будут сохранены.</translation>
+        <source>Hysteria %1 is installed. Version 2.13.0 is available; keys and clients will be preserved.</source>
+        <translation>Установлена Hysteria %1. Доступна версия 2.13.0; ключи и клиенты будут сохранены.</translation>
     </message>
     <message>
         <location line="+2"/>
@@ -7765,6 +7773,14 @@ FileZilla или другие SFTP-клиенты, а также смонтир�
         <source>AmneziaWG Legacy is a outdated version of AmneziaWG protocol. To upgrade, install AmneziaWG and recreate users.</source>
         <translation>AmneziaWG Legacy является устаревшей версией протокола AmneziaWG. Для обновления установите AmneziaWG и пересоздайте пользователей.</translation>
     </message>
+    <message>
+        <source>NaïveProxy: Chromium HTTPS tunnel for TCP. Requires a domain pointing to this VPS and free TCP port 443. DNS uses TCP inside the tunnel; game UDP is unsupported.</source>
+        <translation>NaïveProxy: HTTPS-туннель Chromium для TCP. Нужен домен, указывающий на VPS, и свободный TCP-порт 443. DNS идёт по TCP внутри туннеля; игровой UDP не поддерживается.</translation>
+    </message>
+    <message>
+        <source>Experimental NaïveProxy for Windows x64 and Linux x64 VPS. Uses a publicly trusted certificate obtained automatically through TLS-ALPN on port 443. The domain must resolve to this server; port 443 must be reachable and unused. TCP and DNS-over-TCP are tunnelled. Other UDP is blocked. Application exclusions use the existing split tunnel; site split tunneling is unavailable.</source>
+        <translation>Экспериментальный NaïveProxy для Windows x64 и VPS Linux x64. Доверенный TLS-сертификат выпускается автоматически через TLS-ALPN на порту 443. Домен должен указывать на этот сервер, порт 443 должен быть доступен и свободен. TCP и DNS по TCP проходят внутри туннеля, остальной UDP блокируется. Исключения приложений используют существующий механизм; раздельная маршрутизация сайтов недоступна.</translation>
+    </message>
 </context>
 <context>
     <name>RenameServerDrawer</name>
@@ -8173,6 +8189,10 @@ FileZilla или другие SFTP-клиенты, а также смонтир�
         <location line="+12"/>
         <source>Package manager is still busy after 30 attempts, giving up.</source>
         <translation>Менеджер пакетов всё ещё занят после 30 попыток, прекращаем ожидание.</translation>
+    </message>
+    <message>
+        <source>Package manager status could not be determined. Installation stopped.</source>
+        <translation>Не удалось определить состояние пакетного менеджера. Установка остановлена.</translation>
     </message>
 </context>
 <context>

@@ -3,11 +3,13 @@ set -euo pipefail
 
 cd /opt/amnezia/xray
 SERVER_JSON_PATH="/opt/amnezia/xray/server.json"
-SERVER_JSON_TMP=$(mktemp /opt/amnezia/xray/server.json.tmp.XXXXXX)
+XRAY_CONFIG_TMPDIR=$(mktemp -d /opt/amnezia/xray/.configure.XXXXXX)
+SERVER_JSON_TMP="$XRAY_CONFIG_TMPDIR/server.json"
 XRAY_VALIDATE_LOG="/tmp/amnezia_xray_configure_validate.log"
 
 cleanup() {
     rm -f "$SERVER_JSON_TMP" "$XRAY_VALIDATE_LOG"
+    rmdir "$XRAY_CONFIG_TMPDIR"
 }
 
 trap cleanup EXIT

@@ -14,13 +14,17 @@ public:
     using Completed = std::function<void(bool, QString)>;
     AsyncTunnelStop(QObject *parent, AsyncProcessRequest::Replica process,
                     QProcess *local, QSharedPointer<IpcInterfaceReplica> service,
-                    QString device, bool xray, QSet<QString> &completedSteps, Completed completed, int exitTimeoutMs = 5000)
+                    QString device, bool xray, QSet<QString> &completedSteps, Completed completed, int exitTimeoutMs = 5000,
+                    QList<QPointer<QProcess>> additionalLocals = {})
         : QObject(parent), m_process(std::move(process)), m_local(local),
           m_service(std::move(service)), m_device(std::move(device)), m_xray(xray), m_completed(std::move(completed)), m_completedSteps(completedSteps), m_exitTimeoutMs(exitTimeoutMs)
     {
+        m_additionalLocals = std::move(additionalLocals);
         m_elapsed.start();
         if (m_process && !m_completedSteps.contains("helperExit")) { m_process->blockSignals(true); m_process->kill(); }
         if (m_local && m_local->state() != QProcess::NotRunning) { m_local->blockSignals(true); m_local->kill(); }
+        for (const auto &local : m_additionalLocals)
+            if (local && local->state() != QProcess::NotRunning) { local->blockSignals(true); local->kill(); }
         QTimer::singleShot(0, this, [this] { poll(); });
     }
 private:
@@ -28,6 +32,11 @@ private:
         if (m_elapsed.elapsed() >= m_exitTimeoutMs) { finish(false, "helperExit"); return; }
         if (m_local && m_local->state() != QProcess::NotRunning) {
             QTimer::singleShot(50, this, [this] { poll(); }); return;
+        }
+        for (const auto &local : m_additionalLocals) {
+            if (local && local->state() != QProcess::NotRunning) {
+                QTimer::singleShot(50, this, [this] { poll(); }); return;
+            }
         }
         if (!m_process || m_completedSteps.contains("helperExit")) { cleanup(); return; }
         auto *watcher = new QRemoteObjectPendingCallWatcher(m_process->waitForFinished(0), this);
@@ -78,6 +87,7 @@ private:
     }
     AsyncProcessRequest::Replica m_process;
     QPointer<QProcess> m_local;
+    QList<QPointer<QProcess>> m_additionalLocals;
     QSharedPointer<IpcInterfaceReplica> m_service;
     QString m_device;
     bool m_xray = false, m_done = false;
