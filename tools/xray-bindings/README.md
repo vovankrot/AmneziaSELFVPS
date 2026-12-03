@@ -2,8 +2,8 @@
 
 Sources: `amnezia-vpn/amnezia-xray-bindings` commit
 `f9871bb9344e69a61865b9a2efba029e125ec980` (GPL-3.0).
-`go.mod`/`go.sum` pin the official XTLS/Xray-core 26.10.21 release commit
-`1b1647cd9ddf` and its dependencies (core: MPL-2.0).
+`go.mod`/`go.sum` pin the official XTLS/Xray-core 26.11.9 release commit
+`676eaf66f8f0` and its dependencies (core: MPL-2.0).
 
 `compat.go` preserves old SELFVPS Salamander profiles: their formerly ignored
 `packetSize` field must not select the new, incompatible Gecko wire format.

@@ -14,7 +14,7 @@ def main():
     lock=json.loads(Path(__file__).with_name('assets.lock.json').read_text(encoding='utf-8'))
     asset=next(a for a in lock['assets'] if a['role']=='windows-client')
     folder=ROOT/'deploy/prebuilt-selfvps/windows/x64/mieru'; folder.mkdir(parents=True,exist_ok=True)
-    reference=ROOT/'.local/mieru'; reference.mkdir(parents=True,exist_ok=True)
+    reference=(ROOT/'.local/mieru'/lock['version']); reference.mkdir(parents=True,exist_ok=True)
     binary=reference/'windows-mieru.exe'
     if binary.exists(): verified(binary.read_bytes(),asset['sha256'])
     else:

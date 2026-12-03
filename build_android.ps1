@@ -318,9 +318,9 @@ try {
         throw "Android deployment settings not found: $deploymentSettings"
     }
 
-    # Stage Qt/assets only; Gradle runs below after restoring the pinned JDK properties.
+    # Auxiliary deployment stages Qt and assets. Gradle runs separately below.
     $deployQtArgs = @('--input', $deploymentSettings, '--output', $androidBuildOutputDir,
-        '--no-build', '--jdk', $ResolvedJavaHome)
+        '--aux-mode', '--jdk', $ResolvedJavaHome)
     if ($AndroidBuildType -eq 'Release') { $deployQtArgs += '--release' }
     if ($AndroidBuildPlatform) { $deployQtArgs += @('--android-platform', $AndroidBuildPlatform) }
 
@@ -328,12 +328,30 @@ try {
     & $androidDeployQt @deployQtArgs | Out-Host
     if ($LASTEXITCODE -ne 0) { throw "androiddeployqt failed with exit code $LASTEXITCODE" }
 
+    # Layer the project on top of Qt's default resources and manifest.
+    $androidSources = Join-Path $ProjectDir 'client/android'
+    & robocopy.exe $androidSources $androidBuildOutputDir /E /XD .gradle build /XF local.properties /NFL /NDL | Out-Host
+    if ($LASTEXITCODE -ge 8) { throw "Staging the Android sources failed with exit code $LASTEXITCODE" }
+
+    $deploymentConfig = Get-Content $deploymentSettings -Raw | ConvertFrom-Json
+    $manifest = Get-Content (Join-Path $androidSources 'AndroidManifest.xml') -Raw
+    $manifest = $manifest.Replace('-- %%INSERT_VERSION_NAME%% --', $deploymentConfig.'android-version-name')
+    $manifest = $manifest.Replace('-- %%INSERT_VERSION_CODE%% --', [string]$deploymentConfig.'android-version-code')
+    $manifest = $manifest.Replace('-- %%INSERT_APP_NAME%% --', $deploymentConfig.'application-binary')
+    $manifest = $manifest.Replace('-- %%INSERT_APP_LIB_NAME%% --', $deploymentConfig.'application-binary')
+    [IO.File]::WriteAllText((Join-Path $androidBuildOutputDir 'AndroidManifest.xml'), $manifest, [Text.UTF8Encoding]::new($false))
+
+    $stagedXray = Join-Path $androidBuildOutputDir 'xray/libXray/libxray.aar'
+    $expectedXray = Join-Path $ProjectDir 'deploy/prebuilt-selfvps/android/libxray.aar'
+    if (!(Test-Path -LiteralPath $stagedXray) -or (Get-FileHash $stagedXray).Hash -ne (Get-FileHash $expectedXray).Hash) {
+        throw 'Staged Android Xray library does not match the verified SELFVPS AAR'
+    }
+
     $generatedGradleProperties = Join-Path $androidBuildOutputDir 'gradle.properties'
     if (-not (Test-Path $generatedGradleProperties)) {
         throw "Generated gradle.properties not found: $generatedGradleProperties"
     }
 
-    $deploymentConfig = Get-Content $deploymentSettings -Raw | ConvertFrom-Json
     $resolvedAbiList = @(Resolve-AndroidAbiList -AbiSpec $AndroidApkAbi)
     $qtGradlePrimaryAbi = if ($AndroidApkAbi -eq 'all') { 'x86_64' } else { $resolvedAbiList[0] }
     $qtGradleQtProperty = $deploymentConfig.qt.PSObject.Properties[$qtGradlePrimaryAbi]

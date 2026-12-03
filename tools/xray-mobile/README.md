@@ -2,7 +2,7 @@
 
 Corresponding source for the SELFVPS Android AAR, based on
 `amnezia-vpn/amnezia-libxray` commit `e8cc06d7427251fa549093e7cc32c28b0f5fbafa`
-(MIT). `go.mod`/`go.sum` pin official Xray core 26.10.21, commit `1b1647cd9ddf`
+(MIT). `go.mod`/`go.sum` pin official Xray core 26.11.9, commit `676eaf66f8f0`
 (MPL-2.0), and all dependencies. Local changes are in `xray/compat.go` and
 `xray/xray.go`: load JSON through a reader and preserve the old Salamander
 meaning of profiles with an ignored `packetSize` value.

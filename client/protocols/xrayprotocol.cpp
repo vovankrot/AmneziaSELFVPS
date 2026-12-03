@@ -1,5 +1,6 @@
 #include "xrayprotocol.h"
 #include "core/tun2socksOutputReader.h"
+#include "core/tun2socksArguments.h"
 #include "core/tun2socksProcessObserver.h"
 #include "core/socksRoutingSetup.h"
 #include "core/localSocksUrl.h"
@@ -71,6 +72,51 @@ XrayProtocol::~XrayProtocol()
 }
 
 namespace {
+QJsonObject pinXrayServerAddress(QJsonObject config, const QString &host, const QString &address)
+{
+    if (host.isEmpty() || !QHostAddress(host).isNull() || QHostAddress(address).isNull()) return config;
+
+    QJsonArray outbounds = config.value("outbounds").toArray();
+    for (qsizetype i = 0; i < outbounds.size(); ++i) {
+        QJsonObject outbound = outbounds.at(i).toObject();
+        QJsonObject settings = outbound.value("settings").toObject();
+        bool changed = settings.value("address").toString().compare(host, Qt::CaseInsensitive) == 0;
+        if (changed) settings["address"] = address;
+        for (const auto key : { "vnext", "servers" }) {
+            QJsonArray endpoints = settings.value(key).toArray();
+            bool listChanged = false;
+            for (qsizetype j = 0; j < endpoints.size(); ++j) {
+                QJsonObject endpoint = endpoints.at(j).toObject();
+                if (endpoint.value("address").toString().compare(host, Qt::CaseInsensitive) != 0) continue;
+                endpoint["address"] = address;
+                endpoints.replace(j, endpoint);
+                listChanged = true;
+            }
+            if (listChanged) {
+                settings[key] = endpoints;
+                changed = true;
+            }
+        }
+        if (!changed) continue;
+        outbound["settings"] = settings;
+
+        QJsonObject stream = outbound.value("streamSettings").toObject();
+        const QString security = stream.value("security").toString();
+        if (security == "tls" || security == "reality") {
+            const QString key = security + "Settings";
+            QJsonObject tls = stream.value(key).toObject();
+            if (tls.value("serverName").toString().isEmpty()) {
+                tls["serverName"] = host;
+                stream[key] = tls;
+                outbound["streamSettings"] = stream;
+            }
+        }
+        outbounds.replace(i, outbound);
+    }
+    if (!outbounds.isEmpty()) config["outbounds"] = outbounds;
+    return config;
+}
+
 bool isAppSplitTunnelActive(const QJsonObject &config)
 {
     const auto appsRouteMode = static_cast<Settings::AppsRouteMode>(
@@ -183,7 +229,9 @@ ErrorCode XrayProtocol::startTun2Socks()
                 return;
             }
             m_tun2socksProcess = std::move(process);
-            const auto config = QJsonDocument(m_xrayConfig).toJson();
+            const auto runtimeConfig = pinXrayServerAddress(m_xrayConfig,
+                m_rawConfig.value(amnezia::config_key::hostName).toString(), m_remoteAddress);
+            const auto config = QJsonDocument(runtimeConfig).toJson();
             m_startupSequence = new AsyncIpcSequence(this,
                 {{"xrayStart", [iface, config] { return iface->xrayStart(config); }}},
                 [this](AsyncIpcSequence::Result result, const QString &) {
@@ -215,23 +263,23 @@ void XrayProtocol::configureTun2Socks()
     // in "Connecting..." forever even though the tunnel is already carrying traffic --
     // exactly the hang seen 2026-08-05 07:24:52-07:27:10. by vovankrot
     m_tun2socksProcess->setProcessChannelMode(QProcess::MergedChannels);
-    m_tun2socksProcess->setArguments({
-        "--device", QString("tun://%1").arg(tunName),
-        "--proxy", proxyUrl,
-        // Bundled tun2socks upgraded 2026-08-05 from xjasonlyu c8f8cb5 (pre-2026-04)
-        // to release v2.7.0 (8dda19e) -- the old build's gVisor netstack crashed
-        // (QProcess::Crashed) ~5-8s after the first real TCP flow REGARDLESS of
-        // whether -tcp-auto-tuning was passed (that flag only controls an opt-in
-        // buffer-sizing behavior; the crash itself was in the default netstack
-        // path). Confirmed via SELFVPS service log 2026-08-05 06:13: two crashes,
-        // 6.9s and ~53s after connect, with ERR_NETWORK_CHANGED in the browser as
-        // the tunnel flapped. v2.7.0 also switched its CLI parser from Go's flag
-        // package (single- or double-dash both accepted) to cobra/pflag, which
-        // treats a single dash before a multi-character name as bundled short
-        // flags -- so `-device`/`-proxy` now fail to parse and MUST be `--device`/
-        // `--proxy`. Still no `-stack` flag (single gVisor netstack, same as
-        // before) and `--tcp-auto-tuning` remains opt-in/unused here. by vovankrot
-    });
+    QString device = QString("tun://%1").arg(tunName);
+#ifdef Q_OS_WIN
+    // Keep one Windows network profile across Xray connections.
+    device += "?GUID=%7B2D34D68A-2C99-4DBD-A116-69CE06653917%7D";
+#endif
+    // Bundled tun2socks upgraded 2026-08-05 from xjasonlyu c8f8cb5 (pre-2026-04)
+    // to release v2.7.0 (8dda19e) -- the old build's gVisor netstack crashed
+    // (QProcess::Crashed) ~5-8s after the first real TCP flow REGARDLESS of
+    // whether -tcp-auto-tuning was passed (that flag only controls an opt-in
+    // buffer-sizing behavior; the crash itself was in the default netstack
+    // path). Confirmed via SELFVPS service log 2026-08-05 06:13: two crashes,
+    // 6.9s and ~53s after connect, with ERR_NETWORK_CHANGED in the browser as
+    // the tunnel flapped. v2.7.0 also switched its CLI parser from Go's flag
+    // package (single- or double-dash both accepted) to cobra/pflag, which
+    // treats a single dash before a multi-character name as bundled short
+    // flags. The shared argument builder always uses double-dash flags.
+    m_tun2socksProcess->setArguments(amnezia::tun2socks::arguments(device, proxyUrl));
 
     auto *outputProcess = m_tun2socksProcess.data();
     new Tun2SocksOutputReader(outputProcess, this,

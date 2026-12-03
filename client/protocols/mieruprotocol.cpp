@@ -7,6 +7,7 @@
 #include <QTcpServer>
 #include <QUdpSocket>
 #include "core/tun2socksOutputReader.h"
+#include "core/tun2socksArguments.h"
 #include "core/tun2socksProcessObserver.h"
 #include "core/socksRoutingSetup.h"
 #include "core/localSocksUrl.h"
@@ -129,7 +130,7 @@ ErrorCode MieruProtocol::start()
     QFile binary(Utils::mieruPath());
     if (!binary.open(QIODevice::ReadOnly)
         || QCryptographicHash::hash(binary.readAll(), QCryptographicHash::Sha256).toHex()
-            != "3249cfc793eef889d84266abd5bb1bb5679c767fdaece6a86b1f454baf979072") {
+            != "cfcfedb4ad5c7859f207a5a0cb89424431d28ba5df8f719f3b03995a15f73c27") {
         qCritical() << "Mieru executable missing or checksum mismatch";
         return ErrorCode::InternalError;
     }
@@ -289,13 +290,8 @@ void MieruProtocol::configureTun2Socks()
     // v2.7.0 logs to stderr, and the Connected transition depends on seeing the
     // "[STACK] ..." line on stdout -- merge them. See xrayprotocol.cpp for details.
     m_tun2socksProcess->setProcessChannelMode(QProcess::MergedChannels);
-    m_tun2socksProcess->setArguments({
-        "--device", QString("tun://%1").arg(tunName),
-        "--proxy", proxyUrl,
-        // tun2socks upgraded to v2.7.0 (2026-08-05) needs double-dash long flags
-        // (cobra/pflag parser) -- see xrayprotocol.cpp::startTun2Socks() for the
-        // full note. Same binary, same caveats apply here.
-    });
+    m_tun2socksProcess->setArguments(amnezia::tun2socks::arguments(
+        QString("tun://%1").arg(tunName), proxyUrl));
 
     auto *outputProcess = m_tun2socksProcess.data();
     new Tun2SocksOutputReader(outputProcess, this,

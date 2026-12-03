@@ -425,13 +425,13 @@ int main(int argc, char **argv)
     QTest::qWait(50);
     if (installController->property("hysteria2UpdateCalls").toInt() != 1)
         qFatal("Hysteria update click was not dispatched");
-    QMetaObject::invokeMethod(installController, "installLogMessage", Q_ARG(QString, QStringLiteral("Downloading Hysteria v2.13.0")));
+    QMetaObject::invokeMethod(installController, "installLogMessage", Q_ARG(QString, QStringLiteral("Downloading Hysteria v2.14.0")));
     QTest::qWait(50);
     auto *hysteriaLogPanel = findVisualItem(hysteriaSettings, "hysteriaUpdateLogPanel");
     if (!hysteriaLogPanel || !hysteriaLogPanel->isVisible()
             || !hysteriaSettings->property("updateLogText").toString().contains("Downloading Hysteria"))
         qFatal("Live Hysteria server log was not rendered");
-    installController->setProperty("hysteria2InstalledVersion", "v2.13.0");
+    installController->setProperty("hysteria2InstalledVersion", "v2.14.0");
     installController->setProperty("hysteria2UpdateAvailable", false);
     QMetaObject::invokeMethod(installController, "hysteria2UpdateFinished",
                               Q_ARG(bool, true), Q_ARG(QString, QStringLiteral("Hysteria updated")));

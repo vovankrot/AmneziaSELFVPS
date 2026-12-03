@@ -162,10 +162,10 @@ Each component is distributed under its own license as linked below.
 
 ## Mieru / Mita
 
-- Source: https://github.com/enfein/mieru/tree/v3.39.0
+- Source: https://github.com/enfein/mieru/tree/v3.40.0
 - License: GNU General Public License v3.0 or later (GPL-3.0-or-later)
 - License Text: `deploy/prebuilt-selfvps/windows/x64/mieru/LICENSE`
 - Windows client: pinned commit `bcd14b88d0fb7e7707bb80e5d7f6c33675d26c06`,
   with local SOCKS UDP bind patch; source restoration, patch, build recipe
   and hashes: `tools/mieru/README.md`, `tools/mieru/assets.lock.json`.
-- Linux server: unmodified official Mita 3.39.0.
+- Linux server: unmodified official Mita 3.40.0.

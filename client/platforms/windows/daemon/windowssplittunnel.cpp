@@ -529,7 +529,13 @@ bool WindowsSplitTunnel::start(const QHostAddress& endpoint, int inetAdapterInde
   if (!updateAdapterLuids(inetAdapterIndex, vpnAdapterIndex)) return false;
   // Subscribe before reading addresses, so a renewal during startup is not lost.
   if (!startAddressMonitoring()) return false;
-  auto failedStart = qScopeGuard([this] { stopAddressMonitoring(); });
+  auto failedStart = qScopeGuard([this] {
+    stopAddressMonitoring();
+    // A partially initialized driver queues process events until registration.
+    if (!isUnresponsive() && getState() == STATE_INITIALIZED && !resetDriver(m_driver)) {
+      logger.warning() << "Failed to reset the partially initialized split tunnel driver";
+    }
+  });
   // To Start we need to send 2 things:
   // Network info (what is vpn what is network)
   logger.debug() << "Starting SplitTunnel";

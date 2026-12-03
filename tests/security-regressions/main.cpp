@@ -342,6 +342,16 @@ private slots:
         QVERIFY(amnezia::sanitizeArguments(amnezia::Tun2Socks, {"--device", "tun://tun0", "--proxy", "socks5://127.0.0.1:1080", "--unknown"}) !=
                 QStringList({"--device", "tun://tun0", "--proxy", "socks5://127.0.0.1:1080", "--unknown"}));
     }
+    void tun2socksAllowsOnlyFixedUdpTimeout() {
+        const QStringList base {"--device", "tun://tun0", "--proxy", "socks5://127.0.0.1:1080"};
+        auto withTimeout = base;
+        withTimeout << "--udp-timeout" << "60s";
+        QCOMPARE(amnezia::sanitizeArguments(amnezia::Tun2Socks, withTimeout), withTimeout);
+
+        auto wrongTimeout = base;
+        wrongTimeout << "--udp-timeout" << "5s";
+        QVERIFY(amnezia::sanitizeArguments(amnezia::Tun2Socks, wrongTimeout) != wrongTimeout);
+    }
     void sshTrustAcceptRejectAndChangedKey() {
         QTemporaryDir dir;
         QSettings::setDefaultFormat(QSettings::IniFormat);

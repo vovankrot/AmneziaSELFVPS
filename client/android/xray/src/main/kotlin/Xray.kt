@@ -62,17 +62,38 @@ class Xray : Protocol() {
             .put("loglevel", "warning")
             .put("access", "none") // disable access log
 
-        var xrayJsonConfigString = xrayJsonConfig.toString()
-        config.getString("hostName").let { hostName ->
-            val ipAddress = parseInetAddress(hostName).ip
-            if (hostName != ipAddress) {
-                xrayJsonConfigString = xrayJsonConfigString.replace(hostName, ipAddress)
-            }
-        }
-
-        start(xrayConfig, xrayJsonConfigString, vpnBuilder, protect)
+        pinServerAddress(xrayJsonConfig, config.getString("hostName"))
+        start(xrayConfig, xrayJsonConfig.toString(), vpnBuilder, protect)
         state.value = CONNECTED
         isRunning = true
+    }
+
+    private fun pinServerAddress(config: JSONObject, host: String) {
+        val address = parseInetAddress(host).ip
+        if (host.equals(address, ignoreCase = true)) return
+        val outbounds = config.optJSONArray("outbounds") ?: return
+        for (i in 0 until outbounds.length()) {
+            val outbound = outbounds.optJSONObject(i) ?: continue
+            val settings = outbound.optJSONObject("settings") ?: continue
+            var pinned = settings.optString("address").equals(host, ignoreCase = true)
+            if (pinned) settings.put("address", address)
+            for (key in listOf("vnext", "servers")) {
+                val endpoints = settings.optJSONArray(key) ?: continue
+                for (j in 0 until endpoints.length()) {
+                    val endpoint = endpoints.optJSONObject(j) ?: continue
+                    if (!endpoint.optString("address").equals(host, ignoreCase = true)) continue
+                    endpoint.put("address", address)
+                    pinned = true
+                }
+            }
+            if (!pinned) continue
+            val stream = outbound.optJSONObject("streamSettings") ?: continue
+            val security = stream.optString("security")
+            if (security != "tls" && security != "reality") continue
+            val key = security + "Settings"
+            val tls = stream.optJSONObject(key) ?: JSONObject().also { stream.put(key, it) }
+            if (tls.optString("serverName").isBlank()) tls.put("serverName", host)
+        }
     }
 
     private fun parseConfig(config: JSONObject, xrayJsonConfig: JSONObject): XrayConfig {
@@ -89,9 +110,6 @@ class Xray : Protocol() {
 
             addRoute(InetNetwork("0.0.0.0", 0))
             addRoute(InetNetwork("2000::0", 3))
-            config.getString("hostName").let {
-                excludeRoute(InetNetwork(it, 32))
-            }
 
             config.optString("mtu").let {
                 if (it.isNotBlank()) setMtu(it.toInt())

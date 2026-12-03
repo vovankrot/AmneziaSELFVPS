@@ -1,11 +1,11 @@
-# Mieru 3.39.0 in SELFVPS
+# Mieru 3.40.0 in SELFVPS
 
-Windows x64 client and Linux x64 server. Upstream tag `v3.39.0` resolves to
-commit `bcd14b88d0fb7e7707bb80e5d7f6c33675d26c06`.
+Windows x64 client and Linux x64 server. Upstream tag `v3.40.0` resolves to
+commit `9812207bb8aefc3dd4dcc6a5ce268bf5e28b6c54`.
 
-- Release: https://github.com/enfein/mieru/releases/tag/v3.39.0
-- Client documentation: https://github.com/enfein/mieru/blob/v3.39.0/docs/client-install.md
-- Server documentation: https://github.com/enfein/mieru/blob/v3.39.0/docs/server-install.md
+- Release: https://github.com/enfein/mieru/releases/tag/v3.40.0
+- Client documentation: https://github.com/enfein/mieru/blob/v3.40.0/docs/client-install.md
+- Server documentation: https://github.com/enfein/mieru/blob/v3.40.0/docs/server-install.md
 - License: GPL-3.0-or-later, bundled at `deploy/prebuilt-selfvps/windows/x64/mieru/LICENSE`.
 
 Both application TCP and UDP use the selected outer transport. The app offers
@@ -43,11 +43,12 @@ runs `go fmt`, `go vet` and SOCKS package tests, and builds with Go 1.27.3,
 reviewed output hash before replacing the product binary. Archive, reference,
 server and product hashes are recorded in `assets.lock.json`.
 
-The full upstream Docker test suite was not run: the local Docker Engine is
-unavailable. Actual Windows client tests against the isolated VPS container
-cover both outer transports, HTTPS with concurrent streams, 1 MiB TCP echo,
-1200/4096-byte UDP echo, DNS, wrong-password rejection and loopback relay
-binding. These tests do not activate the Windows TUN or validate games.
+For 3.40.0, the Windows build passed the SOCKS package tests, including the
+loopback bind regression, and was reproduced from the pinned archive.
+The full upstream Docker suite requires a running Linux Docker Engine.
+The previous 3.39.0 build also passed live tests against an isolated VPS
+container over both outer transports, including TCP and UDP echo, concurrent
+HTTPS, DNS and wrong-password rejection.
 
 The app uses foreground `mieru run`, a private temporary JSON, no RPC or
 global daemon configuration, and discards raw helper logs. Before TUN setup

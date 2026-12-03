@@ -35,7 +35,7 @@
 namespace
 {
     Logger logger("InstallController");
-    constexpr auto Hysteria2TargetVersion = "v2.13.0";
+    constexpr auto Hysteria2TargetVersion = "v2.14.0";
 
     QString hysteriaVersionFromOutput(const QString &output)
     {
@@ -1177,7 +1177,7 @@ void InstallController::updateHysteria2()
         }
         emit hysteria2VersionStateChanged();
         emit hysteria2UpdateFinished(result.first, result.first
-            ? tr("Hysteria updated to 2.13.0 on the VPS. Existing connections and clients are preserved.")
+            ? tr("Hysteria updated to 2.14.0 on the VPS. Existing connections and clients are preserved.")
             : tr("Hysteria update failed. Check the installation log for rollback status."));
     });
     const QPointer<InstallController> self(this);

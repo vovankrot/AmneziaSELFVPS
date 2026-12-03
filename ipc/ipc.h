@@ -77,6 +77,7 @@ inline QStringList sanitizeArguments(PermittedProcess proc, const QStringList &a
         // startTun2Socks() for the full upgrade note.
         namedArgs["--device"] = [](const QString& v) { return v.startsWith("tun://"); };
         namedArgs["--proxy"] = [](const QString& v) { return v.startsWith("socks5://"); };
+        namedArgs["--udp-timeout"] = [](const QString& v) { return v == "60s"; };
         // NOTE: `--tcp-auto-tuning` and `-stack` are NOT whitelisted on purpose --
         // auto-tuning is opt-in and unused, and this build still has no `-stack`
         // flag (single gVisor netstack).

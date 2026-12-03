@@ -25,6 +25,9 @@ namespace {
 #include "production-address-context.inc"
 namespace WindowsCommons { int VPNAdapterIndex() { return 28; } }
 static bool poisoned = false, ioctlOk = true;
+static bool processBlobAvailable = true;
+static int resets = 0;
+static auto driverState = WindowsSplitTunnel::STATE_READY;
 static int writes = 0, subscriptions = 0, cancellations = 0, notifyFailAt = 0;
 static DWORD endpointError = 0, addressError = 0;
 static NET_LUID endpointAdapter{2};
@@ -100,10 +103,17 @@ WindowsSplitTunnel::WindowsSplitTunnel(HANDLE driver) : QObject(nullptr), m_driv
 }
 WindowsSplitTunnel::~WindowsSplitTunnel() { stopAddressMonitoring(); }
 bool WindowsSplitTunnel::isUnresponsive() const { return poisoned; }
-WindowsSplitTunnel::DRIVER_STATE WindowsSplitTunnel::getState() { return STATE_READY; }
+WindowsSplitTunnel::DRIVER_STATE WindowsSplitTunnel::getState() { return driverState; }
 QString WindowsSplitTunnel::stateString() { return "test"; }
 bool WindowsSplitTunnel::initDriver(HANDLE) { return true; }
-std::vector<uint8_t> WindowsSplitTunnel::generateProcessBlob() { return {1}; }
+bool WindowsSplitTunnel::resetDriver(HANDLE) {
+  ++resets;
+  driverState = STATE_STARTED;
+  return true;
+}
+std::vector<uint8_t> WindowsSplitTunnel::generateProcessBlob() {
+  return processBlobAvailable ? std::vector<uint8_t>{1} : std::vector<uint8_t>{};
+}
 void pump(int ms=300) {
   QElapsedTimer t; t.start(); do { QCoreApplication::processEvents(); QThread::msleep(1); } while (t.elapsed() < ms);
 }
@@ -171,5 +181,10 @@ int main(int argc, char **argv) {
   int previousFailures=failures;
   for (int i=0;i<4;++i) { manager.m_addressRefreshTimer.stop(); manager.refreshAddresses(); }
   check(failures == previousFailures+1 && !manager.m_addressRefreshTimer.isActive(),"DAD retries are bounded");
+  driverState = WindowsSplitTunnel::STATE_INITIALIZED;
+  processBlobAvailable = false;
+  check(!manager.start(QHostAddress("203.0.113.10"),2,28) &&
+        driverState == WindowsSplitTunnel::STATE_STARTED && resets == 1 &&
+        !manager.m_addressMonitoringActive, "failed process discovery resets the initialized driver");
   std::cout << "Address refresh lifecycle and route selection passed\n";
 }

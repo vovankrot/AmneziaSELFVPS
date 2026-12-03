@@ -4,7 +4,7 @@ LABEL maintainer="AmneziaVPN"
 # Same xray-core build as the sibling mKCP container (client/server_scripts/xray/) --
 # this one just gets configured for TCP + REALITY + XTLS-Vision instead. Kept on the
 # same pinned release so both server containers run identical xray-core. by vovankrot
-ARG XRAY_RELEASE="v26.10.21"
+ARG XRAY_RELEASE="v26.11.9"
 
 RUN apk add --no-cache curl unzip bash openssl netcat-openbsd dumb-init rng-tools xz iptables ip6tables
 RUN apk --update upgrade --no-cache
@@ -16,11 +16,11 @@ RUN chmod a+x /opt/amnezia/start.sh
 RUN mkdir -p /opt/amnezia/xray
 
 RUN set -eux; \
-  test "$XRAY_RELEASE" = v26.10.21; \
+  test "$XRAY_RELEASE" = v26.11.9; \
   case "$(uname -m)" in \
-    x86_64) asset="Xray-linux-64.zip"; hash="0eec3ed4163c273d8c8bf821f7d219e257921cf584aa3fb970715e458e631978" ;; \
-    aarch64) asset="Xray-linux-arm64-v8a.zip"; hash="d1304946c486d98e6b886e9b931eaaaebb23835b30e217638037b7f2721d4e9c" ;; \
-    armv7l) asset="Xray-linux-arm32-v7a.zip"; hash="89978508fa2ebb4a1e661f2c6ed51d241c4091b3cd17f4c65fdf20baae7dedac" ;; \
+    x86_64) asset="Xray-linux-64.zip"; hash="b651f7e1d9966ee2c1b1ee1bf8b52c72771824d3065dce96bbc8bcc19ed95f82" ;; \
+    aarch64) asset="Xray-linux-arm64-v8a.zip"; hash="64ed6858982a7f5eb85d88b811089063bd4f17561f4c8f44e0f1dc8e6f6430be" ;; \
+    armv7l) asset="Xray-linux-arm32-v7a.zip"; hash="19c51e08a6562705fb1cb032a84fd87df21d7e27b194f035be7e754dbe3a97b3" ;; \
     *) echo "Unsupported XRay architecture" >&2; exit 1 ;; \
   esac; \
   curl -fL --retry 3 --connect-timeout 20 --max-time 180 "https://github.com/XTLS/Xray-core/releases/download/${XRAY_RELEASE}/${asset}" -o /root/xray.zip; \

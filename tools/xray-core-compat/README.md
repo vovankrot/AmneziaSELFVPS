@@ -1,7 +1,7 @@
 # SELFVPS legacy transport compatibility
 
-Pinned upstream Xray v26.10.21, commit 1b1647cd9ddf, added a public-address
-validation rule that rejects existing SELFVPS VLESS/mKCP/Salamander profiles.
+The pinned Xray core is v26.11.9 (676eaf66f8f0). Its public-address
+validation rejects existing SELFVPS VLESS/mKCP/Salamander profiles.
 `prepare.ps1` copies the verified Go module into ignored `core/` and changes
 one VLESS guard to call `selfvpsLegacySalamander`. The shared module cache is
 never edited. Both client wrappers use this local module replacement.

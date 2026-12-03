@@ -1,4 +1,4 @@
-"""Narrow Mieru 3.39.0 client-only UDP bind correction; wire format unchanged."""
+"""Narrow Mieru 3.40.0 client-only UDP bind correction; wire format unchanged."""
 import hashlib
 from pathlib import Path
 

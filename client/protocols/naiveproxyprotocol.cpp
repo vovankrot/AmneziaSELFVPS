@@ -4,6 +4,7 @@
 #include <QCryptographicHash>
 #include <QUrl>
 #include "core/tun2socksOutputReader.h"
+#include "core/tun2socksArguments.h"
 #include "core/tun2socksProcessObserver.h"
 #include "core/socksRoutingSetup.h"
 #include "core/localSocksUrl.h"
@@ -401,13 +402,8 @@ void NaiveProxyProtocol::configureTun2Socks()
     // v2.7.0 logs to stderr, and the Connected transition depends on seeing the
     // "[STACK] ..." line on stdout -- merge them. See xrayprotocol.cpp for details.
     m_tun2socksProcess->setProcessChannelMode(QProcess::MergedChannels);
-    m_tun2socksProcess->setArguments({
-        "--device", QString("tun://%1").arg(tunName),
-        "--proxy", proxyUrl,
-        // tun2socks upgraded to v2.7.0 (2026-08-05) needs double-dash long flags
-        // (cobra/pflag parser) -- see xrayprotocol.cpp::startTun2Socks() for the
-        // full note. Same binary, same caveats apply here.
-    });
+    m_tun2socksProcess->setArguments(amnezia::tun2socks::arguments(
+        QString("tun://%1").arg(tunName), proxyUrl));
 
     auto *outputProcess = m_tun2socksProcess.data();
     new Tun2SocksOutputReader(outputProcess, this,

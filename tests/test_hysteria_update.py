@@ -21,8 +21,8 @@ case "$1" in
      sh) echo 'unchanged configuration checksum' ;;
      mv) mv "$FIXTURE/staged" "$FIXTURE/binary" ;;
      pidof) if [ "$SCENARIO" = unhealthy ]; then exit 1; fi; echo 123 ;;
-     /usr/bin/hysteria.selfvps-new) echo 'Version: v2.13.0' ;;
-     /usr/bin/hysteria) echo 'Version: v2.13.0' ;;
+     /usr/bin/hysteria.selfvps-new) echo 'Version: v2.14.0' ;;
+     /usr/bin/hysteria) echo 'Version: v2.14.0' ;;
      *) exit 91 ;;
    esac ;;
  restart|start|stop) echo amnezia-hysteria2 ;;

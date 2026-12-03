@@ -48,7 +48,7 @@ for recipe in ('xray', 'xray_reality', 'ssxray'):
             (folder / 'download.sh').write_text(step + '\n', encoding='utf-8', newline='\n')
             env = dict(os.environ, FIXTURE=folder.as_posix(), ARCHIVE=archive.as_posix(),
                        SCENARIO=scenario, ARCH='mips' if scenario == 'unsupported-arch' else 'x86_64',
-                       XRAY_RELEASE='v0.0.0' if scenario == 'wrong-version' else 'v26.10.21')
+                       XRAY_RELEASE='v0.0.0' if scenario == 'wrong-version' else 'v26.11.9')
             result = subprocess.run([BASH, '-c',
                 'export FIXTURE="$(cygpath -u "$FIXTURE")" ARCHIVE="$(cygpath -u "$ARCHIVE")"; '
                 'export PATH="$FIXTURE:$PATH"; bash "$FIXTURE/download.sh"'],

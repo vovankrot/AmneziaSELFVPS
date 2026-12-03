@@ -5,7 +5,7 @@ LABEL maintainer="AmneziaVPN"
 # Upstream: https://github.com/HyNetworks/hysteria
 # We pin a known-good release tag. To bump, update HYSTERIA_VERSION and the
 # matching SHA in the verification step below.
-ARG HYSTERIA_VERSION="v2.13.0"
+ARG HYSTERIA_VERSION="v2.14.0"
 
 RUN apk add --no-cache curl bash openssl ca-certificates dumb-init iptables ip6tables tzdata
 RUN apk --update upgrade --no-cache
@@ -18,12 +18,12 @@ RUN chmod a+x /opt/amnezia/start.sh
 # binaries under release tag "app/<version>". On unknown arch we abort the
 # build so a broken container never reaches a user.
 RUN set -eux; \
-  test "$HYSTERIA_VERSION" = v2.13.0; \
+  test "$HYSTERIA_VERSION" = v2.14.0; \
   arch="$(uname -m)"; \
   case "$arch" in \
-    x86_64)  asset="hysteria-linux-amd64"; sha="907ba8c9693edb104b20582681fb7dc15639d5b64a9cbb616a7b539190a86691" ;; \
-    aarch64) asset="hysteria-linux-arm64"; sha="a68a61a84452ca250ce0368202521965ca9cc9d801a404f1dc9008ac6cf677a7" ;; \
-    armv7l)  asset="hysteria-linux-arm"; sha="c75aa753fbe1a5263c266244285326ac7fe83617543cea00de2fc4bb79f89db6" ;; \
+    x86_64)  asset="hysteria-linux-amd64"; sha="fc25edff9948708cb00a4ff01f3bccde677660aca050133bb1ad46c6860362d2" ;; \
+    aarch64) asset="hysteria-linux-arm64"; sha="e7c52241299fe85aba11e9d36e85d8d88ddbb5799ac0e33d272219d20e313bab" ;; \
+    armv7l)  asset="hysteria-linux-arm"; sha="50a7a9ac1ab0660ebfae0651f03faa234c7d99d0701806e10a7f5060857647ab" ;; \
     *) echo "Unsupported arch: $arch" >&2; exit 1 ;; \
   esac; \
   curl -fL --retry 3 --retry-delay 2 --connect-timeout 20 --max-time 180 \

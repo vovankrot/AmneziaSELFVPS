@@ -901,8 +901,8 @@ Already installed containers were found on the server. All installed containers 
     </message>
     <message>
         <location line="+15"/>
-        <source>Hysteria updated to 2.13.0 on the VPS. Existing connections and clients are preserved.</source>
-        <translation>Hysteria updated to 2.13.0 on the VPS. Existing connections and clients are preserved.</translation>
+        <source>Hysteria updated to 2.14.0 on the VPS. Existing connections and clients are preserved.</source>
+        <translation>Hysteria updated to 2.14.0 on the VPS. Existing connections and clients are preserved.</translation>
     </message>
     <message>
         <location line="+1"/>
@@ -1849,8 +1849,8 @@ If some apps or sites should stay outside the VPN, open split tunneling settings
     </message>
     <message>
         <location line="+3"/>
-        <source>Hysteria %1 is installed. Version 2.13.0 is available; keys and clients will be preserved.</source>
-        <translation>Hysteria %1 is installed. Version 2.13.0 is available; keys and clients will be preserved.</translation>
+        <source>Hysteria %1 is installed. Version 2.14.0 is available; keys and clients will be preserved.</source>
+        <translation>Hysteria %1 is installed. Version 2.14.0 is available; keys and clients will be preserved.</translation>
     </message>
     <message>
         <location line="+2"/>
