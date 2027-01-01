@@ -9,6 +9,13 @@
 #define CHECK(condition) do { if (!(condition)) { std::fprintf(stderr,"Failed line %d\n",__LINE__); return 1; } } while (false)
 int main(int argc,char **argv) {
     QCoreApplication app(argc,argv);
+    if (argc == 4 && QString(argv[1]) == "--health") {
+        const auto probe = ProtocolInstallHealth::probe(QString::fromLocal8Bit(argv[2]),
+            ProtocolInstallHealth::Kind::Mieru, QString::fromLocal8Bit(argv[3]).toInt());
+        CHECK(!probe.isEmpty());
+        std::puts(qPrintable(probe));
+        return 0;
+    }
     if (argc==5 && QString(argv[1])=="--client") {
         QFile input(QString::fromLocal8Bit(argv[2])); CHECK(input.open(QIODevice::ReadOnly));
         const auto profile=QJsonDocument::fromJson(input.readAll()).object(); CHECK(MieruConfig::validProfile(profile));
@@ -58,7 +65,9 @@ int main(int argc,char **argv) {
     MieruConfigModel model;
     model.updateModel(QJsonObject {{"container","amnezia-mieru"},{"mieru",QJsonObject {{"port","43881"},{"transport_proto","tcp"},{"last_config","old credentials"}}}});
     CHECK(model.setData(model.index(0),"udp",MieruConfigModel::TransportRole));
+    CHECK(!model.portChanged());
     CHECK(model.setData(model.index(0),"50001",MieruConfigModel::PortRole));
+    CHECK(model.portChanged());
     CHECK(!model.setData(model.index(1),"tcp",MieruConfigModel::TransportRole));
     CHECK(!model.setData(model.index(0),"1024",MieruConfigModel::PortRole));
     CHECK(!model.setData(model.index(0),"invalid",MieruConfigModel::TransportRole));
@@ -66,9 +75,37 @@ int main(int argc,char **argv) {
     CHECK(model.setData(model.index(0),"tcpandudp",MieruConfigModel::TransportRole));
     const auto saved=model.getConfig();
     CHECK(saved.value("mieru").toObject().value("transport_proto")=="tcpandudp");
+    CHECK(model.portChanged());
     model.updateModel(saved); CHECK(model.data(model.index(0),MieruConfigModel::TransportRole)=="tcpandudp");
+    CHECK(!model.portChanged());
     CHECK(!model.getConfig().value("mieru").toObject().contains("last_config"));
+
+    profile.insert("transport", "TCP");
+    const QJsonObject oldSettings {
+        {"port", "43881"}, {"transport_proto", "tcp"}, {"local_flag", true},
+        {"last_config", QString::fromUtf8(QJsonDocument(profile).toJson(QJsonDocument::Compact))}
+    };
+    const QJsonObject newSettings {{"port", 43881}, {"transport_proto", "tcpandudp"}};
+    CHECK(!MieruConfig::portChanged(oldSettings, newSettings));
+    CHECK(MieruConfig::portChanged(oldSettings, QJsonObject{{"port", "50001"}}));
+    CHECK(!MieruConfig::portChanged(QJsonObject{}, oldSettings));
+    const auto localSettings = MieruConfig::withLocalTransport(oldSettings, newSettings);
+    auto expectedProfile = profile;
+    expectedProfile.insert("transport", "TCP+UDP");
+    CHECK(QJsonDocument::fromJson(localSettings.value("last_config").toString().toUtf8()).object() == expectedProfile);
+    CHECK(localSettings.value("local_flag").toBool());
+    auto stale = oldSettings;
+    stale.insert("port", "50001");
+    const auto repaired = MieruConfig::withLocalTransport(stale, QJsonObject{{"port",50001},{"transport_proto","udp"}});
+    const auto cached = QJsonDocument::fromJson(repaired.value("last_config").toString().toUtf8()).object();
+    CHECK(cached.value("port") == 50001 && cached.value("transport") == "UDP");
+    CHECK(cached.value("password") == profile.value("password"));
+    CHECK(!MieruConfig::withLocalTransport(stale, newSettings).contains("last_config"));
+    CHECK(!MieruConfig::withLocalTransport(QJsonObject{{"last_config", "invalid"}}, newSettings).contains("last_config"));
+
     const auto health=ProtocolInstallHealth::probe("amnezia-mieru",ProtocolInstallHealth::Kind::Mieru,43881);
     CHECK(health.contains("pidof mita") && health.contains("/proc/net/tcp") && health.contains("/proc/net/udp"));
+    CHECK(health.contains("docker port amnezia-mieru 43881/tcp | grep -Eq ':43881$'"));
+    CHECK(health.contains("docker port amnezia-mieru 43881/udp | grep -Eq ':43881$'"));
     std::puts("Mieru registry, profile, generated configuration, model and health checks passed");
 }

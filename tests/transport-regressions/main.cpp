@@ -4,6 +4,7 @@
 #include <QTimer>
 #include "rep_ipc_process_interface_source.h"
 #include "client/core/tun2socksOutputReader.h"
+#include "ipc/tun2socksLogQueue.h"
 #include "client/core/defaultRouteSelection.h"
 #include "client/core/asyncIpcSequence.h"
 #include "client/core/asyncProcessRequest.h"
@@ -173,6 +174,31 @@ public:
 class TransportTests : public QObject {
     Q_OBJECT
 private slots:
+    void serviceDrainsTunLogsWhileGuiIsBusy() {
+        Tun2SocksLogQueue queue;
+        const QByteArray flow("[TCP] connection\n[UDP] packet\n");
+        for (int i = 0; i < 10000; ++i) QVERIFY(!queue.append(flow));
+        QVERIFY(queue.take().isEmpty());
+        const auto warning = QByteArray("warning [UDP] ") + QByteArray(1000, 'x') + '\n';
+        QVERIFY(queue.append(warning));
+        for (int i = 0; i < 1000; ++i) QVERIFY(!queue.append(warning));
+        QVERIFY(!queue.append("[STACK] tun://tun2 <-> socks5://user:"));
+        QVERIFY(queue.append("secret@localhost:123\n"));
+        const auto data = queue.take();
+        QVERIFY(data.size() <= Tun2SocksLogQueue::Limit);
+        QVERIFY(!data.contains("secret"));
+        Tun2SocksOutput reader;
+        QVERIFY(reader.feed(data).ready);
+        QVERIFY(queue.take().isEmpty());
+        QVERIFY(!queue.append("[STACK] tun://tun2 <-> socks5://localhost:123\n"));
+        QVERIFY(queue.append("level=error [TCP] reset\n"));
+        QVERIFY(queue.take().contains("reset"));
+        queue = {};
+        QByteArray flood;
+        for (int i = 0; i < 100; ++i) flood.append(warning);
+        QVERIFY(queue.append(flood + "[STACK] tun://tun2 <-> socks5://localhost:111\n"));
+        QVERIFY(Tun2SocksOutput().feed(queue.take()).ready);
+    }
     void cdnPolicyRejectsLanAndRequiresRepeatedPairedEvidence() {
         using namespace CdnRecovery;
         for (const auto &ip : {"0.0.0.0", "10.0.0.1", "127.0.0.1", "192.168.0.1",

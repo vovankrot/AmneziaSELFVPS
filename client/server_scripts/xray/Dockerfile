@@ -1,9 +1,9 @@
 FROM alpine:3.24.3@sha256:b3413572228e34bd1c9245f5565e6cd127005655e8a7899aef33d8e83255c9e6
 LABEL maintainer="AmneziaVPN"
 
-# Client overlay and all Xray server recipes use core v26.11.9.
+# Client overlay and all Xray server recipes use core v26.12.22.
 # Keep plain mKCP and the existing FinalMask settings compatible on both peers.
-ARG XRAY_RELEASE="v26.11.9"
+ARG XRAY_RELEASE="v26.12.22"
 
 RUN apk add --no-cache curl unzip bash openssl netcat-openbsd dumb-init rng-tools xz iptables ip6tables
 RUN apk --update upgrade --no-cache
@@ -15,11 +15,11 @@ RUN chmod a+x /opt/amnezia/start.sh
 RUN mkdir -p /opt/amnezia/xray
 
 RUN set -eux; \
-  test "$XRAY_RELEASE" = v26.11.9; \
+  test "$XRAY_RELEASE" = v26.12.22; \
   case "$(uname -m)" in \
-    x86_64) asset="Xray-linux-64.zip"; hash="b651f7e1d9966ee2c1b1ee1bf8b52c72771824d3065dce96bbc8bcc19ed95f82" ;; \
-    aarch64) asset="Xray-linux-arm64-v8a.zip"; hash="64ed6858982a7f5eb85d88b811089063bd4f17561f4c8f44e0f1dc8e6f6430be" ;; \
-    armv7l) asset="Xray-linux-arm32-v7a.zip"; hash="19c51e08a6562705fb1cb032a84fd87df21d7e27b194f035be7e754dbe3a97b3" ;; \
+    x86_64) asset="Xray-linux-64.zip"; hash="70d9c5eaee8950b117c1a00ee118ae1e65d3bfd4217c7447a4b37b0cb9d7d34e" ;; \
+    aarch64) asset="Xray-linux-arm64-v8a.zip"; hash="8285bb6947cd549abdee391ec022860bdf1230a410b4fc57bd2ecbedbe9c4bd6" ;; \
+    armv7l) asset="Xray-linux-arm32-v7a.zip"; hash="e3cc6a228c80c19083cb5a4499d84c060bfa27f8273af22ef88a74ca0aa3cfe6" ;; \
     *) echo "Unsupported XRay architecture" >&2; exit 1 ;; \
   esac; \
   curl -fL --retry 3 --connect-timeout 20 --max-time 180 "https://github.com/XTLS/Xray-core/releases/download/${XRAY_RELEASE}/${asset}" -o /root/xray.zip; \

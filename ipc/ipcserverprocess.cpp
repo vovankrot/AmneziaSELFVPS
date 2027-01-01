@@ -10,9 +10,14 @@ IpcServerProcess::IpcServerProcess(QObject *parent) :
 {
     connect(m_process.data(), &QProcess::errorOccurred, this, &IpcServerProcess::errorOccurred);
     connect(m_process.data(), QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished), this, &IpcServerProcess::finished);
-    connect(m_process.data(), &QProcess::readyRead, this, &IpcServerProcess::readyRead);
+    connect(m_process.data(), &QProcess::readyRead, this, [this] {
+        if (!m_filterTunLog) emit readyRead();
+    });
     connect(m_process.data(), &QProcess::readyReadStandardError, this, &IpcServerProcess::readyReadStandardError);
-    connect(m_process.data(), &QProcess::readyReadStandardOutput, this, &IpcServerProcess::readyReadStandardOutput);
+    connect(m_process.data(), &QProcess::readyReadStandardOutput, this, [this] {
+        if (!m_filterTunLog || m_tunLog.append(m_process->readAllStandardOutput()))
+            emit readyReadStandardOutput();
+    });
     connect(m_process.data(), &QProcess::started, this, &IpcServerProcess::started);
     connect(m_process.data(), &QProcess::stateChanged, this, &IpcServerProcess::stateChanged);
 
@@ -53,6 +58,9 @@ void IpcServerProcess::start()
         return;
     }
 
+    m_tunLog = {};
+    m_filterTunLog = m_program == amnezia::PermittedProcess::Tun2Socks
+        && m_process->processChannelMode() == QProcess::MergedChannels;
     m_process->start();
     qDebug() << "IpcServerProcess started" << m_process->program()
              << "argument count=" << m_process->arguments().size();
@@ -134,6 +142,7 @@ void IpcServerProcess::setWorkingDirectory(const QString &dir)
 
 QByteArray IpcServerProcess::readAll()
 {
+    if (m_filterTunLog) return m_tunLog.take();
     return m_process->readAll();
 }
 
@@ -144,6 +153,7 @@ QByteArray IpcServerProcess::readAllStandardError()
 
 QByteArray IpcServerProcess::readAllStandardOutput()
 {
+    if (m_filterTunLog) return m_tunLog.take();
     return m_process->readAllStandardOutput();
 }
 

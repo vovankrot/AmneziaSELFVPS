@@ -10,7 +10,7 @@
 class Tun2SocksOutput
 {
 public:
-    struct Result { bool ready = false; QStringList diagnostics; };
+    struct Result { bool ready = false; QStringList diagnostics; QString readyLine; };
     Result feed(const QByteArray &bytes)
     {
         Result result;
@@ -21,6 +21,7 @@ public:
                     if (!m_ready && line.contains("[STACK] tun://") && line.contains("<-> socks5://")) {
                         m_ready = true;
                         result.ready = true;
+                        result.readyLine = LogRedaction::hideProxyCredentials(line);
                     }
                     static const QRegularExpression problem(
                         R"(\b(?:warn(?:ing)?|error|fatal|panic)\b)", QRegularExpression::CaseInsensitiveOption);

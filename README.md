@@ -4,7 +4,7 @@
 
 SELFVPS — неофициальный форк [AmneziaVPN](https://github.com/amnezia-vpn/amnezia-client) для работы с собственным сервером. В нём собраны AmneziaWG, XRay, Hysteria 2, AnyTLS, Mieru и гибрид NaïveProxy + Hysteria2, переработанный настольный интерфейс, собственный установщик Windows и графический инструмент сборки Build Studio.
 
-[**Скачать для Windows**](https://github.com/vovankrot/AmneziaSELFVPS/releases/latest) · [Изменения 5.0.0.41](docs/releases/5.0.0.41.md) · [Инструкция сборки](SETUP.md)
+[**Скачать для Windows и Android**](https://github.com/vovankrot/AmneziaSELFVPS/releases/latest) · [Изменения 5.0.0.43](docs/releases/5.0.0.43.md) · [Инструкция сборки](SETUP.md)
 
 ## Приложение
 
@@ -80,11 +80,11 @@ cd AmneziaSELFVPS
 .\build_android.ps1
 ```
 
-EXE/APK этих сценариев появляются в `dist/`. В текущем релизе опубликован установщик Windows x64; свежий Android APK в него не входит. Сценарии Linux и macOS доступны в исходниках — см. [SETUP.md](SETUP.md).
+EXE/APK этих сценариев появляются в `dist/`. В релизе доступны установщик Windows x64 и тестовый APK для Android arm64. Для сборки Android скопируйте `libxray.aar` из того же релиза в `deploy/prebuilt-selfvps/android/`. Сценарии Linux и macOS доступны в исходниках — см. [SETUP.md](SETUP.md).
 
 ## Состояние проекта
 
-Изменения, выполненные проверки и ограничения перечислены в [описании 5.0.0.41](docs/releases/5.0.0.41.md) и предыдущих выпусках в `docs/releases`. Работоспособность зависит от сети, VPS и выбранного протокола.
+Изменения, выполненные проверки и ограничения перечислены в [описании 5.0.0.43](docs/releases/5.0.0.43.md) и предыдущих выпусках в `docs/releases`. Работоспособность зависит от сети, VPS и выбранного протокола.
 
 Таймауты видеосегментов Rutube в исключённом из VPN Firefox пока **не считаются устранёнными**. При исключении приложений строгий Kill Switch для соответствующих протоколов отключается; интерфейс показывает предупреждение. Обновление клиента не обновляет автоматически серверные компоненты.
 

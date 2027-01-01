@@ -276,7 +276,9 @@ int main(int argc, char **argv)
          "property bool hysteria2VersionChecking: false; property bool hysteria2UpdateAvailable: true;"
          "property string hysteria2InstalledVersion: 'v2.11.0'; property int hysteria2UpdateCalls: 0;"
          "property int naiveInstallCalls: 0; property string naiveInstallDomain: ''; property int lastInstallTransport: -1;"
+         "property int mieruSaveCalls: 0; property string lastMieruTransport: '';"
          "function install(c,p,t,a,d) { naiveInstallCalls++; naiveInstallDomain=d; lastInstallTransport=t }"
+         "function updateContainer(config) { mieruSaveCalls++; lastMieruTransport=config.mieru.transport_proto }"
          "function checkServerConfigUpdate(i) {} function checkHysteria2Version() {}"
          "function updateHysteria2() { hysteria2UpdateCalls++ }"
          "signal installLogMessage(string line); signal hotReconfigureFinished(string message, bool success);"
@@ -317,7 +319,18 @@ int main(int argc, char **argv)
     model("DefaultServerContainersModel", containers);
     model("Hysteria2ConfigModel", "ListElement { site: 'example.com'; port: '45474' }");
     model("NaiveProxyConfigModel", "ListElement { site: 'vpn.example.com'; port: '8443' }");
-    model("MieruConfigModel", "function selectedTransport() { return get(0).transportProto } ListElement { port: '43881'; transportProto: 'tcp' }");
+    model("MieruConfigModel", R"(
+        function selectedTransport() { return get(0).transportProto }
+        function portChanged() { return get(0).port !== '43881' }
+        function getConfig() { return { mieru: { port: get(0).port, transport_proto: selectedTransport() } } }
+        ListElement { port: '43881'; transportProto: 'tcp' }
+    )");
+    auto *questionDrawer = mock("QuestionDrawerFixture",
+        "property int calls: 0; property var accepted; function confirm() { accepted() }");
+    auto drawerFactory = engine.evaluate(
+        "(function(fixture) { return function(header, message, yes, no, accept) { fixture.calls++; fixture.accepted = accept; }; })");
+    engine.rootContext()->setContextProperty("showQuestionDrawer",
+        QVariant::fromValue(drawerFactory.call({engine.newQObject(questionDrawer)})));
     model("ClientManagementModel", "ListElement { clientName: 'Laptop'; isOnline: true; latestClientIp: '192.0.2.5'; clientId: 'demo-client'; latestDestination: 'example.com'; searchText: 'Laptop'; latestActivity: ''; creationDate: ''; latestHandshake: ''; dataReceived: ''; dataSent: ''; allowedIps: ''; visitHistory: '' }");
 
     connection->setProperty("isConnected", false);
@@ -341,6 +354,12 @@ int main(int argc, char **argv)
     QTest::mouseClick(&window,Qt::LeftButton,Qt::NoModifier,mieruPoint); QTest::qWait(30);
     QMetaObject::invokeMethod(mieruModel,"selectedTransport",Q_RETURN_ARG(QVariant,selectedTransport));
     if (selectedTransport.toString()!="tcpandudp") qFatal("Combined transport click did not persist in model");
+    QMetaObject::invokeMethod(mieruSave, "clicked");
+    if (installController->property("mieruSaveCalls").toInt() != 1
+        || questionDrawer->property("calls").toInt() != 0
+        || installController->property("lastMieruTransport").toString() != "tcpandudp") {
+        qFatal("Transport-only Mieru settings did not dispatch without port confirmation");
+    }
     // Reopening the settings page must restore the persisted selection.
     delete mieruSettings;
     mieruSettings=create("Pages2/PageProtocolMieruSettings.qml");
@@ -354,6 +373,12 @@ int main(int argc, char **argv)
     if (mieruSave->isEnabled()) qFatal("Mieru accepted invalid port");
     mieruPort->setProperty("text","50001"); QMetaObject::invokeMethod(mieruPort,"editingFinished"); QTest::qWait(20);
     if (!mieruSave->isEnabled()) qFatal("Mieru valid port remained blocked");
+    QMetaObject::invokeMethod(mieruSave, "clicked");
+    if (installController->property("mieruSaveCalls").toInt() != 1 || questionDrawer->property("calls").toInt() != 1) {
+        qFatal("Mieru port settings did not wait for confirmation");
+    }
+    QMetaObject::invokeMethod(questionDrawer, "confirm");
+    if (installController->property("mieruSaveCalls").toInt() != 2) qFatal("Confirmed Mieru port settings were not dispatched");
     delete mieruSettings;
     qInfo("PASS: Mieru UDP and combined transport clicks, model reload and invalid/valid port gate");
     auto *naiveSettings = create("Pages2/PageProtocolNaiveProxySettings.qml");
@@ -425,13 +450,13 @@ int main(int argc, char **argv)
     QTest::qWait(50);
     if (installController->property("hysteria2UpdateCalls").toInt() != 1)
         qFatal("Hysteria update click was not dispatched");
-    QMetaObject::invokeMethod(installController, "installLogMessage", Q_ARG(QString, QStringLiteral("Downloading Hysteria v2.14.0")));
+    QMetaObject::invokeMethod(installController, "installLogMessage", Q_ARG(QString, QStringLiteral("Downloading Hysteria v2.14.1")));
     QTest::qWait(50);
     auto *hysteriaLogPanel = findVisualItem(hysteriaSettings, "hysteriaUpdateLogPanel");
     if (!hysteriaLogPanel || !hysteriaLogPanel->isVisible()
             || !hysteriaSettings->property("updateLogText").toString().contains("Downloading Hysteria"))
         qFatal("Live Hysteria server log was not rendered");
-    installController->setProperty("hysteria2InstalledVersion", "v2.14.0");
+    installController->setProperty("hysteria2InstalledVersion", "v2.14.1");
     installController->setProperty("hysteria2UpdateAvailable", false);
     QMetaObject::invokeMethod(installController, "hysteria2UpdateFinished",
                               Q_ARG(bool, true), Q_ARG(QString, QStringLiteral("Hysteria updated")));

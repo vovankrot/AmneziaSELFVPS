@@ -66,6 +66,18 @@ cat > "$SERVER_JSON_TMP" <<EOF
             },
             "streamSettings": {
                 "network": "kcp",
+                "sockopt": {
+                    "customSockopt": [
+                        {
+                            "system": "linux",
+                            "network": "udp",
+                            "level": "1",
+                            "opt": "8",
+                            "value": "1048576",
+                            "type": "int"
+                        }
+                    ]
+                },
                 "kcpSettings": {
                     "mtu": $XRAY_KCP_MTU,
                     "tti": $XRAY_KCP_TTI,

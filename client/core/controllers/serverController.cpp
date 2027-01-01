@@ -1,4 +1,5 @@
 #include "serverController.h"
+#include "core/mieruConfig.h"
 #include "core/naiveProxyConfig.h"
 
 #include <QCryptographicHash>
@@ -498,9 +499,9 @@ ErrorCode ServerController::setupContainer(const ServerCredentials &credentials,
     }
     emit logLineReady(tr("Step completed: install Docker"));
 
-    if (!isUpdate) {
+    if (!isUpdate || container == DockerContainer::Mieru) {
         emit logLineReady(tr("Checking server port availability..."));
-        e = isServerPortBusy(credentials, container, config);
+        e = isServerPortBusy(credentials, container, config, !isUpdate);
         if (e) {
             emit logLineReady(tr("Port check failed: %1").arg(errorString(e)));
             return e;
@@ -743,11 +744,14 @@ ErrorCode ServerController::setupContainer(const ServerCredentials &credentials,
 
     if (container == DockerContainer::Hysteria2 || container == DockerContainer::AnyTls || container == DockerContainer::NaiveProxy || container == DockerContainer::Mieru) {
         const QString directory = container == DockerContainer::Hysteria2 ? "hysteria2" : container == DockerContainer::NaiveProxy ? "naiveproxy" : container == DockerContainer::Mieru ? "mieru" : "anytls";
+        const QString verifyPassword = container == DockerContainer::Mieru && isUpdate
+            ? QStringLiteral(" && sudo docker exec %1 test -s /opt/amnezia/mieru/password.key").arg(currentName)
+            : QString();
         e = runScript(credentials,QString(
             "set -o pipefail\nexisting=$(sudo docker ps -aq --filter 'name=^%1$') || exit 1; "
             "if [ -n \"$existing\" ]; then "
-            "sudo docker cp %1:/opt/amnezia/%3 - | sudo docker cp - %2:/opt/amnezia/; fi")
-            .arg(previousName,currentName,directory));
+            "sudo docker cp %1:/opt/amnezia/%3 - | sudo docker cp - %2:/opt/amnezia/%4; fi")
+            .arg(previousName, currentName, directory, verifyPassword));
         if (e != ErrorCode::NoError) return e;
     }
 
@@ -971,10 +975,14 @@ ErrorCode ServerController::setupContainer(const ServerCredentials &credentials,
     }
     // ===== End restore =====
 
-    emit logLineReady(tr("Setting up firewall..."));
-    e = setupServerFirewall(credentials);
-    if (e != ErrorCode::NoError) return e;
-    emit logLineReady(tr("Step completed: firewall setup"));
+    // Docker publishes these proxy ports. The legacy routing script changes
+    // host-wide firewall rules and TCP settings unrelated to either proxy.
+    if (container != DockerContainer::Mieru && container != DockerContainer::Xray) {
+        emit logLineReady(tr("Setting up firewall..."));
+        e = setupServerFirewall(credentials);
+        if (e != ErrorCode::NoError) return e;
+        emit logLineReady(tr("Step completed: firewall setup"));
+    }
 
     emit logLineReady(tr("Running startup script..."));
     e = startupContainerWorker(credentials, container, config);
@@ -996,6 +1004,7 @@ ErrorCode ServerController::updateContainer(const ServerCredentials &credentials
     if (reinstallRequired) {
         return setupContainer(credentials, container, newConfig, true);
     } else {
+        if (container == DockerContainer::Mieru) return ErrorCode::NoError;
         ErrorCode e = configureContainerWorker(credentials, container, newConfig);
         if (e)
             return e;
@@ -1010,6 +1019,10 @@ bool ServerController::isReinstallContainerRequired(DockerContainer container, c
 
     const QJsonObject &oldProtoConfig = oldConfig.value(ProtocolProps::protoToString(mainProto)).toObject();
     const QJsonObject &newProtoConfig = newConfig.value(ProtocolProps::protoToString(mainProto)).toObject();
+
+    if (container == DockerContainer::Mieru) {
+        return MieruConfig::portChanged(oldProtoConfig, newProtoConfig);
+    }
 
     if (container == DockerContainer::OpenVpn) {
         if (oldProtoConfig.value(config_key::transport_proto).toString(protocols::openvpn::defaultTransportProto)
@@ -1105,7 +1118,7 @@ ErrorCode ServerController::installDockerWorker(const ServerCredentials &credent
     emit logLineReady(tr("Running Docker install script on server..."));
 
     ErrorCode error =
-            runScript(credentials, replaceVars(amnezia::scriptData(SharedScriptType::install_docker), genVarsForScript(credentials)),
+            runScript(credentials, replaceVars(amnezia::scriptData(SharedScriptType::install_docker), genVarsForScript(credentials, container)),
                   cbReadStdOut, cbReadStdErr, kDockerInstallIdleTimeoutMs, kDockerInstallTotalTimeoutMs);
 
     qDebug().noquote() << "ServerController::installDockerWorker" << stdOut;
@@ -1170,6 +1183,24 @@ ErrorCode ServerController::buildContainerWorker(const ServerCredentials &creden
     }
 
     emit logLineReady(tr("Dockerfile uploaded for %1.").arg(containerName));
+
+    if (container == DockerContainer::Mieru) {
+        QFile archive(QStringLiteral(":/server_scripts/mieru/mita.tar.gz"));
+        if (!archive.open(QIODevice::ReadOnly)) return ErrorCode::InternalError;
+        const auto bytes = archive.readAll();
+        const auto digest = shortSha256Hex(bytes, 64);
+        if (digest != QStringLiteral("19ac4b79d8960a6a6061346ff081fc18881c66c1084ebf1a8eb2064c26b998dd"))
+            return ErrorCode::InternalError;
+        emit logLineReady(tr("Uploading verified Mieru server package..."));
+        const auto pending = dockerfileFolder + "/mita-" + Utils::getRandomString(20) + ".tmp";
+        auto cleanup = qScopeGuard([&] { runScript(credentials, "rm -f " + pending); });
+        errorCode = uploadFileToHost(credentials, bytes, pending);
+        if (errorCode != ErrorCode::NoError) return errorCode;
+        errorCode = runScript(credentials, QString("echo '%1  %2' | sha256sum -c - && mv -f %2 %3/mita.tar.gz")
+                                               .arg(digest, pending, dockerfileFolder));
+        if (errorCode != ErrorCode::NoError) return errorCode;
+        cleanup.dismiss();
+    }
 
     QString stdOut;
     auto cbReadStdOut = [&](const QString &data, libssh::Client &) {
@@ -1452,7 +1483,7 @@ ServerController::Vars ServerController::genVarsForScript(const ServerCredential
     }
 
     if (container == DockerContainer::Mieru) {
-        const int port = config.value(config_key::mieru).toObject().value(config_key::port).toString("43881").toInt();
+        const int port = MieruConfig::configuredPort(config.value(config_key::mieru).toObject());
         vars.append({"$MIERU_PORT", port >= 1025 && port <= 65535 ? QString::number(port) : QString()});
     }
     vars.append({ { "$REMOTE_HOST", credentials.hostName } });
@@ -1819,7 +1850,8 @@ QString ServerController::replaceVars(const QString &script, const Vars &vars)
     return s;
 }
 
-ErrorCode ServerController::isServerPortBusy(const ServerCredentials &credentials, DockerContainer container, const QJsonObject &config)
+ErrorCode ServerController::isServerPortBusy(const ServerCredentials &credentials, DockerContainer container,
+                                             const QJsonObject &config, bool allowExistingContainer)
 {
     if (container == DockerContainer::Dns) {
         return ErrorCode::NoError;
@@ -1833,7 +1865,7 @@ ErrorCode ServerController::isServerPortBusy(const ServerCredentials &credential
     // header protection is exactly such a case: same container, same port, new
     // settings, and it failed with error 201 against the user's own tunnel.
     // by vovankrot
-    {
+    if (allowExistingContainer) {
         const QString containerName = ContainerProps::containerToString(container);
         QString existing;
         auto cbExisting = [&existing](const QString &data, libssh::Client &) {
@@ -1871,6 +1903,12 @@ ErrorCode ServerController::isServerPortBusy(const ServerCredentials &credential
     QString port = containerConfig.value(config_key::port).toString(defaultPort.arg(ProtocolProps::defaultPort(protocol)));
     QString defaultTransportProto = ProtocolProps::transportProtoToString(ProtocolProps::defaultTransportProto(protocol), protocol);
     QString transportProto = containerConfig.value(config_key::transport_proto).toString(defaultTransportProto);
+    if (container == DockerContainer::Mieru) {
+        const int mieruPort = MieruConfig::configuredPort(containerConfig);
+        if (mieruPort < 1025 || mieruPort > 65535) return ErrorCode::InternalError;
+        port = QString::number(mieruPort);
+        transportProto = QStringLiteral("tcpandudp");
+    }
 
     QStringList allPorts{port};
     for (const QString &fixedPort : fixedPorts) {

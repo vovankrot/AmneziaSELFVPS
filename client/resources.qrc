@@ -145,6 +145,7 @@
         <file>server_scripts/naiveproxy/configure_container.sh</file>
         <file>server_scripts/naiveproxy/start.sh</file>
         <file>server_scripts/mieru/Dockerfile</file>
+        <file>server_scripts/mieru/mita.tar.gz</file>
         <file>server_scripts/mieru/configure_container.sh</file>
         <file>server_scripts/mieru/run_container.sh</file>
         <file>server_scripts/mieru/start.sh</file>

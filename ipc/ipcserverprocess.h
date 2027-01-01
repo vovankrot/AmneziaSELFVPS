@@ -6,6 +6,7 @@
 
 #ifndef Q_OS_IOS
 #include "rep_ipc_process_interface_source.h"
+#include "tun2socksLogQueue.h"
 
 class IpcServerProcess : public IpcProcessInterfaceSource
 {
@@ -41,6 +42,8 @@ signals:
 
 private:
     amnezia::PermittedProcess m_program = amnezia::PermittedProcess::Invalid;
+    Tun2SocksLogQueue m_tunLog;
+    bool m_filterTunLog = false;
     QSharedPointer<QProcess> m_process;
     bool m_argumentsAccepted = false;
 };

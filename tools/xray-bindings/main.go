@@ -139,9 +139,9 @@ func (l *logHandler) Close() error {
 
 //export amnezia_xray_setloghandler
 func amnezia_xray_setloghandler(cb C.amnezia_xray_loghandler, ctx unsafe.Pointer) {
-	log.RegisterHandlerCreator(log.LogType_Console, func(lt log.LogType, options log.HandlerCreatorOptions) (cLog.Handler, error) {
+	log.HandlerCreators[log.LogType_Console] = func(lt log.LogType, options log.HandlerCreatorOptions) (cLog.Handler, error) {
 		return cLog.NewLogger(LogHandlerCreator(cb, ctx)), nil
-	})
+	}
 }
 
 func main() {

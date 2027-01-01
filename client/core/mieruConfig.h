@@ -1,10 +1,30 @@
 #pragma once
 #include <QHostAddress>
 #include <QJsonArray>
+#include <QJsonDocument>
 #include <QJsonObject>
 #include <QRegularExpression>
 
+#include "protocols/protocols_defs.h"
+
 namespace MieruConfig {
+inline QString clientTransport(const QJsonObject &settings)
+{
+    const auto transport = settings.value(amnezia::config_key::transport_proto).toString("tcp");
+    return transport == "tcpandudp" ? QStringLiteral("TCP+UDP") : transport.toUpper();
+}
+
+inline int configuredPort(const QJsonObject &settings)
+{
+    const auto port = settings.value(amnezia::config_key::port);
+    return port.isDouble() ? port.toInt() : port.toString(amnezia::protocols::mieru::defaultPort).toInt();
+}
+
+inline bool portChanged(const QJsonObject &previous, const QJsonObject &updated)
+{
+    return configuredPort(previous) != configuredPort(updated);
+}
+
 inline bool validProfile(const QJsonObject &profile, const QString &expectedServer = {})
 {
     if (profile.keys() != QStringList {"password", "port", "server", "transport", "user"}) return false;
@@ -20,6 +40,26 @@ inline bool validProfile(const QJsonObject &profile, const QString &expectedServ
         && number.isDouble() && number.toDouble() == number.toInt() && number.toInt() >= 1025 && number.toInt() <= 65535
         && (transport == "TCP" || transport == "UDP" || transport == "TCP+UDP") && profile.value("user") == "selfvps"
         && password.match(profile.value("password").toString()).hasMatch();
+}
+
+inline QJsonObject withLocalTransport(const QJsonObject &previous, const QJsonObject &updated)
+{
+    using namespace amnezia;
+    auto settings = previous;
+    settings.insert(config_key::port, updated.value(config_key::port));
+    settings.insert(config_key::transport_proto, updated.value(config_key::transport_proto));
+
+    auto profile = QJsonDocument::fromJson(previous.value(config_key::last_config).toString().toUtf8()).object();
+    if (validProfile(profile) && !portChanged(previous, updated)) {
+        profile.insert("port", configuredPort(settings));
+        profile.insert("transport", clientTransport(settings));
+        if (validProfile(profile)) {
+            settings.insert(config_key::last_config, QString::fromUtf8(QJsonDocument(profile).toJson(QJsonDocument::Compact)));
+            return settings;
+        }
+    }
+    settings.remove(config_key::last_config);
+    return settings;
 }
 
 inline QJsonObject client(const QJsonObject &profile, int localPort)

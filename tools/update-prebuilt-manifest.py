@@ -4,7 +4,11 @@ Verification never calls this generator automatically.
 from pathlib import Path
 import hashlib, json, re, subprocess
 root=Path(__file__).resolve().parents[1]
-entries=[]
+server='client/server_scripts/mieru/mita.tar.gz'
+entries=[dict(path=server,sha256=hashlib.sha256((root/server).read_bytes()).hexdigest(),
+              source='https://github.com/enfein/mieru/tree/v3.41.0',
+              revision='v3.41.0 + tools/mieru/build_server.py',architecture='linux-amd64',
+              toolchain='go1.27.3',license='GPL-3.0')]
 submodule=subprocess.check_output(['git','-C',str(root/'client/3rd-prebuilt'),'rev-parse','HEAD'],text=True).strip()
 for directory in ['deploy/prebuilt-selfvps/windows/x64','deploy/prebuilt-selfvps/android','client/3rd-prebuilt/deploy-prebuilt/windows/x64']:
     for path in sorted((root/directory).rglob('*')):
@@ -21,15 +25,15 @@ for directory in ['deploy/prebuilt-selfvps/windows/x64','deploy/prebuilt-selfvps
             elif 'anytls/' in rel:
                 source='https://github.com/anytls/anytls-go'; revision='2012ef89768409f45437f1c06a7af5f6eea402ad + tools/anytls-security/patch.py'; license='Upstream repository does not contain a LICENSE file at this revision; review before public distribution'
             elif 'mieru/' in rel:
-                source='https://github.com/enfein/mieru'; revision='v3.40.0 (9812207bb8aefc3dd4dcc6a5ce268bf5e28b6c54) + tools/mieru/patch_local_udp.py; Go 1.27.3'; license='GPL-3.0-or-later; see mieru/LICENSE'
+                source='https://github.com/enfein/mieru'; revision='v3.41.0 (adc9a97a613353578f06784b2cd61f3816e4cc69) + tools/mieru/patch_local_udp.py; Go 1.27.3'; license='GPL-3.0-or-later; see mieru/LICENSE'
             elif 'naiveproxy/' in rel:
                 source='https://github.com/klzgrad/naiveproxy'; revision='v154.0.8037.49-5; official Windows x64 release'; license='BSD-3-Clause; see naiveproxy/LICENSE'
             elif 'hysteria/' in rel:
-                source='https://github.com/HyNetworks/hysteria'; revision='2.14.0 (c2b181e0b0e72b077e4b0b7297735af14d1f9929)'; license='MIT'
+                source='https://github.com/HyNetworks/hysteria'; revision='2.14.1 (9e099131c474a699d2c310bab676d0d717c497f0)'; license='MIT'
             elif path.name == 'amnezia_xray.dll':
-                source='https://github.com/amnezia-vpn/amnezia-xray-bindings'; revision='f9871bb9344e69a61865b9a2efba029e125ec980 + XTLS/Xray-core v26.11.9 (676eaf66f8f0) + legacy Salamander normalization + tools/xray-core-compat (public-address VLESS/mKCP/Salamander guard)'; license='GPL-3.0 (bindings); MPL-2.0 (Xray core)'
+                source='https://github.com/amnezia-vpn/amnezia-xray-bindings'; revision='f9871bb9344e69a61865b9a2efba029e125ec980 + XTLS/Xray-core v26.12.22 (cb0b20ee851d) + legacy outbound and Salamander normalization + tools/xray-core-compat (public-address VLESS/mKCP/Salamander guard)'; license='GPL-3.0 (bindings); MPL-2.0 (Xray core)'
             elif path.name == 'libxray.aar':
-                source='https://github.com/amnezia-vpn/amnezia-libxray'; revision='e8cc06d7427251fa549093e7cc32c28b0f5fbafa + XTLS/Xray-core v26.11.9 (676eaf66f8f0) + legacy Salamander normalization + tools/xray-core-compat (public-address VLESS/mKCP/Salamander guard)'; license='MIT (wrapper); MPL-2.0 (Xray core)'
+                source='https://github.com/amnezia-vpn/amnezia-libxray'; revision='e8cc06d7427251fa549093e7cc32c28b0f5fbafa + XTLS/Xray-core v26.12.22 (cb0b20ee851d) + legacy outbound and Salamander normalization + tools/xray-core-compat (public-address VLESS/mKCP/Salamander guard)'; license='MIT (wrapper); MPL-2.0 (Xray core)'
             elif rel.endswith('tunnel.dll'):
                 source='https://github.com/amnezia-vpn/amneziawg-windows'; revision='3.0.2'; license='MIT'
             else:

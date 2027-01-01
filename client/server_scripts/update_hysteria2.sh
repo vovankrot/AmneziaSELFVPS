@@ -2,7 +2,7 @@
 # Upgrade in place; never regenerate credentials, certificates or client records.
 set -euo pipefail
 container=amnezia-hysteria2
-version=v2.14.0
+version=v2.14.1
 docker inspect "$container" >/dev/null
 test "$(docker inspect -f '{{.State.Running}}' "$container")" = true
 work=$(mktemp -d)
@@ -29,9 +29,9 @@ mkdir /tmp/selfvps-hysteria-update.lock 2>/dev/null || { echo 'Another Hysteria 
 locked=1
 arch=$(docker exec "$container" uname -m)
 case "$arch" in
-    x86_64) asset=hysteria-linux-amd64; sha=fc25edff9948708cb00a4ff01f3bccde677660aca050133bb1ad46c6860362d2 ;;
-    aarch64) asset=hysteria-linux-arm64; sha=e7c52241299fe85aba11e9d36e85d8d88ddbb5799ac0e33d272219d20e313bab ;;
-    armv7l) asset=hysteria-linux-arm; sha=50a7a9ac1ab0660ebfae0651f03faa234c7d99d0701806e10a7f5060857647ab ;;
+    x86_64) asset=hysteria-linux-amd64; sha=365d2ad2c8c3c5318930ed85f9ed2c204154af4159da327d44253f66fc200115 ;;
+    aarch64) asset=hysteria-linux-arm64; sha=01dc94b66fbe0b59e8ccfcc9884bf86436f705aa85d5ad91b41e4392edc2ac18 ;;
+    armv7l) asset=hysteria-linux-arm; sha=9bf65ae191a76abac803020cf6921c0e8d1d9207831dbd2fc326c432c78ab0c8 ;;
     *) echo "Unsupported architecture: $arch" >&2; exit 1 ;;
 esac
 echo "Downloading Hysteria $version ($arch)"

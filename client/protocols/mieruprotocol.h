@@ -32,7 +32,8 @@ public:
 
 private:
     ErrorCode startMieruProcess();
-    void afterHelperStarted();
+    void startTcpProbe(bool fallback = false);
+    void startUdpProbe(bool fallback = false);
     ErrorCode startTun2Socks();
     void configureTun2Socks();
     void setupRouting();
@@ -45,7 +46,6 @@ private:
     Settings::RouteMode m_routeMode;
     QList<QHostAddress> m_dnsServers;
     QString m_remoteAddress;
-    QString m_masqueradeHost;
     bool m_publicDnsFallback = false;
 
     QPointer<QProcess> m_mieruProcess; // runs as the same user as the client

@@ -11,7 +11,8 @@ public:
     bool setData(const QModelIndex &index, const QVariant &value, int role) override;
 public slots:
     void updateModel(const QJsonObject &config);
-    QJsonObject getConfig();
+    QJsonObject getConfig() const;
+    bool portChanged() const;
 protected:
     QHash<int,QByteArray> roleNames() const override;
 private:

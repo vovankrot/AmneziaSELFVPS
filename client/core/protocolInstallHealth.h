@@ -19,9 +19,11 @@ inline QString probe(const QString &container, Kind kind, int port) {
             .arg(iface,tool).arg(port);
     } else if (kind == Kind::Mieru) {
         const auto hex = QString::number(port, 16).toUpper().rightJustified(4, '0');
-        command = QString("pidof mita >/dev/null && "
-            "awk '$2 ~ /:%1$/ && $4 == \"0A\" {ok=1} END {exit !ok}' /proc/net/tcp /proc/net/tcp6 && "
-            "awk '$2 ~ /:%1$/ && $4 == \"07\" {ok=1} END {exit !ok}' /proc/net/udp /proc/net/udp6").arg(hex);
+        // IPv6 socket tables may be absent on IPv4-only kernels.
+        command = QString("listening() { for file in \"$1\" \"${1}6\"; do "
+            "if test -r \"$file\" && awk -v state=\"$2\" '$2 ~ /:%1$/ && $4 == state {ok=1} END {exit !ok}' \"$file\"; "
+            "then return 0; fi; done; return 1; }; "
+            "pidof mita >/dev/null && listening /proc/net/tcp 0A && listening /proc/net/udp 07").arg(hex);
     } else {
         const QString process=kind == Kind::Xray ? "xray" : kind == Kind::Hysteria2 ? "hysteria" : kind == Kind::NaiveProxy ? "caddy" : "anytls-server";
         command=QString("pidof %1 >/dev/null && for file in /proc/net/tcp /proc/net/tcp6 /proc/net/udp /proc/net/udp6; do "
@@ -29,7 +31,12 @@ inline QString probe(const QString &container, Kind kind, int port) {
             "END { exit !found }' \"$file\"; then exit 0; fi; done; exit 1")
             .arg(process,QString::number(port,16).toUpper().rightJustified(4,'0'));
     }
-    return QString("sudo docker inspect -f '{{.State.Running}}' %1 2>/dev/null | grep -qx true && "
-                   "sudo docker exec %1 sh -c %2").arg(container,quote(command));
+    auto healthCheck = QString("sudo docker inspect -f '{{.State.Running}}' %1 2>/dev/null | grep -qx true && "
+                               "sudo docker exec %1 sh -c %2").arg(container,quote(command));
+    if (kind == Kind::Mieru) {
+        healthCheck += QString(" && sudo docker port %1 %2/tcp | grep -Eq ':%2$'"
+                               " && sudo docker port %1 %2/udp | grep -Eq ':%2$'").arg(container).arg(port);
+    }
+    return healthCheck;
 }
 }

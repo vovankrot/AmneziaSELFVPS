@@ -83,8 +83,6 @@ MieruProtocol::MieruProtocol(const QJsonObject &configuration, QObject *parent)
     }
 
     m_profile = configuration.value(ProtocolProps::key_proto_config_data(Proto::Mieru)).toObject();
-    m_masqueradeHost = QStringLiteral("www.microsoft.com");
-
 }
 
 MieruProtocol::~MieruProtocol()
@@ -150,27 +148,44 @@ ErrorCode MieruProtocol::start()
     return startMieruProcess();
 }
 
-void MieruProtocol::afterHelperStarted()
+void MieruProtocol::startTcpProbe(bool fallback)
 {
-    if (m_stopping) return;
     const auto generation = m_startGeneration;
-    const QString host = m_masqueradeHost;
-    m_startupProbe = new AsyncSocksProbe(this, host, 443, 4500, quint16(m_socksPort), {}, {},
-        [this, generation](bool ok) {
+    const QString host = fallback ? QStringLiteral("1.1.1.1") : QStringLiteral("www.microsoft.com");
+    const int timeoutMs = fallback ? 3000 : 4500;
+    m_startupProbe = new AsyncSocksProbe(this, host, 443, timeoutMs, quint16(m_socksPort), {}, {},
+        [this, generation, fallback](bool ok) {
             if (generation != m_startGeneration || m_stopping) return;
             m_startupProbe = nullptr;
-            if (!ok) {
+            if (ok) {
+                startUdpProbe();
+            } else if (!fallback) {
+                startTcpProbe(true);
+            } else {
+                qWarning() << "Mieru: TCP startup probe could not reach either destination through SOCKS";
                 stop();
                 setLastError(ErrorCode::InternalError);
+            }
+    });
+}
+
+void MieruProtocol::startUdpProbe(bool fallback)
+{
+    const auto generation = m_startGeneration;
+    const QHostAddress resolver(fallback ? QStringLiteral("8.8.8.8") : QStringLiteral("1.1.1.1"));
+    m_udpProbe = new AsyncSocksUdpProbe(this, quint16(m_socksPort),
+        [this, generation, fallback](bool ok) {
+            if (generation != m_startGeneration || m_stopping) return;
+            m_udpProbe = nullptr;
+            if (!ok && !fallback) {
+                startUdpProbe(true);
                 return;
             }
-            m_udpProbe = new AsyncSocksUdpProbe(this, quint16(m_socksPort), [this, generation](bool udpOk) {
-                if (m_stopping || generation != m_startGeneration) return;
-                m_udpProbe = nullptr;
-                if (!udpOk) { stop(); setLastError(ErrorCode::InternalError); return; }
-                startTun2Socks();
-            });
-        });
+            if (!ok) {
+                emit networkPolicyWarning(tr("Mieru: проверка UDP через VPN не получила ответа. Приложения, использующие UDP, могут работать с перебоями."));
+            }
+            startTun2Socks();
+        }, resolver, 53, 3000);
 }
 
 ErrorCode MieruProtocol::startMieruProcess()
@@ -189,19 +204,18 @@ ErrorCode MieruProtocol::startMieruProcess()
     environment.insert("GODEBUG", debug.isEmpty() ? "multipathtcp=0" : debug + ",multipathtcp=0");
     m_mieruProcess->setProcessEnvironment(environment);
     m_mieruProcess->setArguments({QStringLiteral("run")});
-    m_mieruProcess->setProcessChannelMode(QProcess::MergedChannels);
+    // Helper logs can contain credentials. Discard them before Qt allocates
+    // pipe buffers or posts events; startup is verified by the SOCKS probes.
+    m_mieruProcess->setStandardOutputFile(QProcess::nullDevice());
+    m_mieruProcess->setStandardErrorFile(QProcess::nullDevice());
 
-    connect(m_mieruProcess.data(), &QProcess::readyReadStandardOutput, this, [this]() {
-        if (!m_mieruProcess)
-            return;
-        // No raw helper output: config errors may include credentials.
-        m_mieruProcess->readAllStandardOutput();
-    });
-
+    auto *process = m_mieruProcess.data();
+    const auto generation = m_startGeneration;
     connect(m_mieruProcess.data(),
             QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished),
             this,
-            [this](int exitCode, QProcess::ExitStatus exitStatus) {
+            [this, process, generation](int exitCode, QProcess::ExitStatus exitStatus) {
+                if (generation != m_startGeneration || m_mieruProcess.data() != process) return;
                 if (m_stopping || connectionState() == Vpn::ConnectionState::Disconnecting
                     || connectionState() == Vpn::ConnectionState::Disconnected) {
                     qDebug() << "Mieru process finished during controlled shutdown, code:" << exitCode
@@ -216,11 +230,9 @@ ErrorCode MieruProtocol::startMieruProcess()
                 }
             });
 
-    auto *process = m_mieruProcess.data();
-    const auto generation = m_startGeneration;
     connect(process, &QProcess::started, this, [this, process, generation] {
         if (m_stopping || generation != m_startGeneration || m_mieruProcess.data() != process) return;
-        afterHelperStarted();
+        startTcpProbe();
     });
     connect(process, &QProcess::errorOccurred, this, [this, process, generation](QProcess::ProcessError error) {
         if (error != QProcess::FailedToStart || m_stopping

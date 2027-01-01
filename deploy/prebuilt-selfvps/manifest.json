@@ -2,10 +2,19 @@
   "formatVersion": 1,
   "files": [
     {
+      "path": "client/server_scripts/mieru/mita.tar.gz",
+      "sha256": "19ac4b79d8960a6a6061346ff081fc18881c66c1084ebf1a8eb2064c26b998dd",
+      "source": "https://github.com/enfein/mieru/tree/v3.41.0",
+      "revision": "v3.41.0 + tools/mieru/build_server.py",
+      "architecture": "linux-amd64",
+      "toolchain": "go1.27.3",
+      "license": "GPL-3.0"
+    },
+    {
       "path": "deploy/prebuilt-selfvps/windows/x64/amnezia_xray.dll",
-      "sha256": "95fb3f24c9ff02b9e4062192b95e5229c57824bd6b55ed8b23a77d8cc722d5e3",
+      "sha256": "6f0336dc86553d2ddd225de9dc7b19caa66c36fcd592e9cd6773b103a3bc7376",
       "source": "https://github.com/amnezia-vpn/amnezia-xray-bindings",
-      "revision": "f9871bb9344e69a61865b9a2efba029e125ec980 + XTLS/Xray-core v26.11.9 (676eaf66f8f0) + legacy Salamander normalization + tools/xray-core-compat (public-address VLESS/mKCP/Salamander guard)",
+      "revision": "f9871bb9344e69a61865b9a2efba029e125ec980 + XTLS/Xray-core v26.12.22 (cb0b20ee851d) + legacy outbound and Salamander normalization + tools/xray-core-compat (public-address VLESS/mKCP/Salamander guard)",
       "architecture": "windows-x64",
       "toolchain": "go1.27.3",
       "license": "GPL-3.0 (bindings); MPL-2.0 (Xray core)"
@@ -21,18 +30,18 @@
     },
     {
       "path": "deploy/prebuilt-selfvps/windows/x64/hysteria/hysteria.exe",
-      "sha256": "6ee18e99f826670a249ad20400c536900cb6fb5369237e30768df9032ac92d80",
+      "sha256": "e7548e893a8af8e50126595795641201433ba820907ba63e8fd931899b39b84a",
       "source": "https://github.com/HyNetworks/hysteria",
-      "revision": "2.14.0 (c2b181e0b0e72b077e4b0b7297735af14d1f9929)",
+      "revision": "2.14.1 (9e099131c474a699d2c310bab676d0d717c497f0)",
       "architecture": "windows-x64",
-      "toolchain": "go1.26.11",
+      "toolchain": "go1.27.5",
       "license": "MIT"
     },
     {
       "path": "deploy/prebuilt-selfvps/windows/x64/mieru/mieru.exe",
-      "sha256": "cfcfedb4ad5c7859f207a5a0cb89424431d28ba5df8f719f3b03995a15f73c27",
+      "sha256": "5dc32fed84a3e9b6ad8b130c365c7af7e45d49bd9819de15d7a822e489b2ad92",
       "source": "https://github.com/enfein/mieru",
-      "revision": "v3.40.0 (9812207bb8aefc3dd4dcc6a5ce268bf5e28b6c54) + tools/mieru/patch_local_udp.py; Go 1.27.3",
+      "revision": "v3.41.0 (adc9a97a613353578f06784b2cd61f3816e4cc69) + tools/mieru/patch_local_udp.py; Go 1.27.3",
       "architecture": "windows-x64",
       "toolchain": "go1.27.3",
       "license": "GPL-3.0-or-later; see mieru/LICENSE"
@@ -114,9 +123,9 @@
     },
     {
       "path": "deploy/prebuilt-selfvps/android/libxray.aar",
-      "sha256": "c81a8046af9808385bb00309d9bfe6db585e1a8873584fcdec0e36db3740ea2e",
+      "sha256": "8aa0a0e4e59ca4b4590699a958bb8ed4b34b20f5ff04ca700d8a8a60d9663980",
       "source": "https://github.com/amnezia-vpn/amnezia-libxray",
-      "revision": "e8cc06d7427251fa549093e7cc32c28b0f5fbafa + XTLS/Xray-core v26.11.9 (676eaf66f8f0) + legacy Salamander normalization + tools/xray-core-compat (public-address VLESS/mKCP/Salamander guard)",
+      "revision": "e8cc06d7427251fa549093e7cc32c28b0f5fbafa + XTLS/Xray-core v26.12.22 (cb0b20ee851d) + legacy outbound and Salamander normalization + tools/xray-core-compat (public-address VLESS/mKCP/Salamander guard)",
       "architecture": "android-multi-abi",
       "toolchain": "Not embedded; inherited audited binary snapshot",
       "license": "MIT (wrapper); MPL-2.0 (Xray core)"

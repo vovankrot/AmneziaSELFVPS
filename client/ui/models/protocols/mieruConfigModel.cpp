@@ -1,4 +1,5 @@
 #include "mieruConfigModel.h"
+#include "core/mieruConfig.h"
 #include "protocols/protocols_defs.h"
 using namespace amnezia;
 QVariant MieruConfigModel::data(const QModelIndex &index, int role) const {
@@ -23,11 +24,16 @@ bool MieruConfigModel::setData(const QModelIndex &index, const QVariant &value, 
 void MieruConfigModel::updateModel(const QJsonObject &config) {
     beginResetModel(); m_fullConfig = config; m_protocolConfig = {};
     const auto saved = config.value(config_key::mieru).toObject();
-    m_protocolConfig.insert(config_key::port,saved.value(config_key::port).toString(protocols::mieru::defaultPort));
+    m_protocolConfig.insert(config_key::port, QString::number(MieruConfig::configuredPort(saved)));
     m_protocolConfig.insert(config_key::transport_proto,saved.value(config_key::transport_proto).toString("tcp"));
     endResetModel();
 }
-QJsonObject MieruConfigModel::getConfig() {
-    m_fullConfig.insert(config_key::mieru,m_protocolConfig); return m_fullConfig;
+QJsonObject MieruConfigModel::getConfig() const {
+    auto config = m_fullConfig;
+    config.insert(config_key::mieru, m_protocolConfig);
+    return config;
+}
+bool MieruConfigModel::portChanged() const {
+    return MieruConfig::portChanged(m_fullConfig.value(config_key::mieru).toObject(), m_protocolConfig);
 }
 QHash<int,QByteArray> MieruConfigModel::roleNames() const { return {{PortRole,"port"},{TransportRole,"transportProto"}}; }

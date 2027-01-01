@@ -125,13 +125,20 @@ PageType {
                 onClicked: function() {
                     forceActiveFocus()
 
+                    if (!MieruConfigModel.portChanged()) {
+                        InstallController.updateContainer(MieruConfigModel.getConfig())
+                        return
+                    }
+
                     var headerText = qsTr("Save settings?")
                     var descriptionText = qsTr("All users with whom you shared a connection with will no longer be able to connect to it.")
                     var yesButtonText = qsTr("Continue")
                     var noButtonText = qsTr("Cancel")
 
                     var yesButtonFunction = function() {
-                        if (ConnectionController.isConnected && ServersModel.getDefaultServerData("defaultContainer") === ContainersModel.getProcessedContainerIndex()) {
+                        if ((ConnectionController.isConnected || ConnectionController.isConnectionInProgress)
+                                && ServersModel.processedIndex === ServersModel.defaultIndex
+                                && ServersModel.getDefaultServerData("defaultContainer") === ContainersModel.getProcessedContainerIndex()) {
                             PageController.showNotificationMessage(qsTr("Unable change settings while there is an active connection"))
                             return
                         }

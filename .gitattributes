@@ -4,6 +4,7 @@ deploy/data/windows/x32/tap/windows_7/OemVista.inf eol=crlf
 deploy/data/windows/x32/tap/windows_10/OemVista.inf eol=crlf
 client/3rd/* linguist-vendored
 client/android/gradlew.bat eol=crlf
+deploy/prebuilt-selfvps/windows/x64/mullvad-split-tunnel.inf -text -diff
 client/server_scripts/*.sh text eol=lf
 client/server_scripts/*/*.sh text eol=lf
 client/server_scripts/*/Dockerfile text eol=lf

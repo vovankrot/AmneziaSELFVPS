@@ -1,4 +1,5 @@
 #include "installController.h"
+#include "core/mieruConfig.h"
 #include "core/naiveProxyConfig.h"
 
 #include <QDesktopServices>
@@ -35,7 +36,7 @@
 namespace
 {
     Logger logger("InstallController");
-    constexpr auto Hysteria2TargetVersion = "v2.14.0";
+    constexpr auto Hysteria2TargetVersion = "v2.14.1";
 
     QString hysteriaVersionFromOutput(const QString &output)
     {
@@ -1177,7 +1178,7 @@ void InstallController::updateHysteria2()
         }
         emit hysteria2VersionStateChanged();
         emit hysteria2UpdateFinished(result.first, result.first
-            ? tr("Hysteria updated to 2.14.0 on the VPS. Existing connections and clients are preserved.")
+            ? tr("Hysteria updated to 2.14.1 on the VPS. Existing connections and clients are preserved.")
             : tr("Hysteria update failed. Check the installation log for rollback status."));
     });
     const QPointer<InstallController> self(this);
@@ -1214,7 +1215,17 @@ void InstallController::updateContainer(QJsonObject config)
         connect(this, &InstallController::cancelInstallation, serverController.get(), &ServerController::cancelInstallation);
 
         errorCode = serverController->updateContainer(serverCredentials, container, oldContainerConfig, config);
-        clearCachedProfile(serverController);
+        if (container != DockerContainer::Mieru) {
+            clearCachedProfile(serverController);
+        } else {
+            auto settings = config.value(config_key::mieru).toObject();
+            settings.remove(config_key::last_config);
+            config.insert(config_key::mieru, settings);
+        }
+    } else if (container == DockerContainer::Mieru) {
+        config.insert(config_key::mieru,
+                      MieruConfig::withLocalTransport(oldContainerConfig.value(config_key::mieru).toObject(),
+                                                      config.value(config_key::mieru).toObject()));
     }
 
     if (errorCode == ErrorCode::NoError) {
@@ -1619,6 +1630,9 @@ bool InstallController::isUpdateDockerContainerRequired(const DockerContainer co
     const QJsonObject &oldProtoConfig = oldConfig.value(ProtocolProps::protoToString(mainProto)).toObject();
     const QJsonObject &newProtoConfig = newConfig.value(ProtocolProps::protoToString(mainProto)).toObject();
 
+    if (container == DockerContainer::Mieru) {
+        return MieruConfig::portChanged(oldProtoConfig, newProtoConfig);
+    }
     if (ContainerProps::isAwgContainer(container)) {
         const AwgConfig oldConfig(oldProtoConfig);
         const AwgConfig newConfig(newProtoConfig);

@@ -20,20 +20,28 @@ fi;\
 if [ "$(cat /sys/module/apparmor/parameters/enabled 2>/dev/null)" = "Y" ]; then \
   if ! command -v apparmor_parser > /dev/null 2>&1; then sudo $pm $check_pkgs; sudo $pm $silent_inst apparmor; fi;\
 fi;\
-if ! command -v fail2ban-server > /dev/null 2>&1; then sudo $pm $check_pkgs; sudo $pm $silent_inst fail2ban || true; fi;\
-if command -v fail2ban-server > /dev/null 2>&1; then \
-  if [ ! -f /etc/fail2ban/jail.local ] || ! grep -q "managed-by: amnezia-bootstrap" /etc/fail2ban/jail.local 2>/dev/null; then \
+if ! command -v fail2ban-server > /dev/null 2>&1; then sudo $pm $check_pkgs; sudo $pm $silent_inst fail2ban || true;\
+if command -v fail2ban-server > /dev/null 2>&1 && ! sudo test -e /etc/fail2ban/jail.local && ! sudo test -L /etc/fail2ban/jail.local; then \
     sudo mkdir -p /etc/fail2ban;\
     printf '%s\n' '# managed-by: amnezia-bootstrap' '[DEFAULT]' 'ignoreip = 127.0.0.1/8 ::1 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16' 'findtime = 10m' 'bantime  = 1h' 'bantime.increment = true' 'bantime.factor = 2' 'bantime.maxtime = 1w' 'maxretry = 5' 'backend = systemd' '' '[sshd]' 'enabled  = true' 'port     = ssh' 'filter   = sshd' 'maxretry = 5' 'findtime = 10m' 'bantime  = 1h' | sudo tee /etc/fail2ban/jail.local > /dev/null;\
-  fi;\
   sudo systemctl enable --now fail2ban > /dev/null 2>&1 || true;\
   sudo systemctl restart fail2ban > /dev/null 2>&1 || true;\
 fi;\
-if [ ! -f /etc/sysctl.d/99-amnezia-perf.conf ] || ! grep -q "managed-by: amnezia-bootstrap" /etc/sysctl.d/99-amnezia-perf.conf 2>/dev/null; then \
+fi;\
+if [ '$CONTAINER_NAME' = amnezia-mieru ] || [ '$CONTAINER_NAME' = amnezia-xray ]; then \
+  if [ "$(cat /proc/sys/net/core/rmem_max)" -lt 1048576 ]; then \
+    sudo sysctl -w net.core.rmem_max=1048576 || exit 1; \
+    if ! sudo test -e /etc/sysctl.d/90-amnezia-udp.conf && ! sudo test -L /etc/sysctl.d/90-amnezia-udp.conf; then \
+      printf '%s\n' '# managed-by: amnezia-bootstrap' 'net.core.rmem_max=1048576' | sudo tee /etc/sysctl.d/90-amnezia-udp.conf > /dev/null || exit 1; \
+    fi; \
+  fi; \
+else \
+if ! sudo test -e /etc/sysctl.d/99-amnezia-perf.conf && ! sudo test -L /etc/sysctl.d/99-amnezia-perf.conf; then \
   sudo modprobe tcp_bbr 2>/dev/null || true;\
-  echo tcp_bbr | sudo tee /etc/modules-load.d/bbr.conf > /dev/null 2>&1 || true;\
+  sudo test -e /etc/modules-load.d/bbr.conf || echo tcp_bbr | sudo tee /etc/modules-load.d/bbr.conf > /dev/null 2>&1 || true;\
   printf '%s\n' '# managed-by: amnezia-bootstrap' 'net.core.default_qdisc=fq' 'net.ipv4.tcp_congestion_control=bbr' 'net.core.rmem_max=67108864' 'net.core.wmem_max=67108864' 'net.ipv4.tcp_rmem=4096 87380 67108864' 'net.ipv4.tcp_wmem=4096 65536 67108864' 'net.ipv4.tcp_mtu_probing=1' 'net.ipv4.tcp_fastopen=3' 'net.ipv4.tcp_notsent_lowat=131072' 'net.core.netdev_max_backlog=250000' 'net.core.somaxconn=4096' 'net.ipv4.tcp_max_syn_backlog=8192' | sudo tee /etc/sysctl.d/99-amnezia-perf.conf > /dev/null;\
-  sudo sysctl --system > /dev/null 2>&1 || true;\
+  sudo sysctl -p /etc/sysctl.d/99-amnezia-perf.conf > /dev/null 2>&1 || true;\
+fi;\
 fi;\
 if [ "$(systemctl is-active docker)" != "active" ]; then \
   sudo $pm $check_pkgs; sudo $pm $silent_inst $docker_pkg;\
